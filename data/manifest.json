@@ -1,0 +1,84 @@
+{
+  "seed": 20260101,
+  "faker_version": "40.63.0",
+  "source": "Faker (synthetic)",
+  "seed_csv_sha256": null,
+  "dev": {
+    "file": "dev.jsonl",
+    "sha256": "4992da54492c30b62df40b06baa827066607e254022ef95b802db674528884d5",
+    "messages": 100,
+    "no_pii": 20,
+    "spans_by_type": {
+      "ACCOUNT_NUMBER": 17,
+      "ADDRESS": 22,
+      "CLAIM_ID": 47,
+      "CREDIT_CARD": 21,
+      "DOB": 11,
+      "EMAIL": 30,
+      "EMPLOYER": 13,
+      "MEDICAL_CONDITION": 19,
+      "PERSON": 113,
+      "PHONE": 31,
+      "POLICY_ID": 36,
+      "ROUTING_NUMBER": 17,
+      "SSN": 15
+    },
+    "expected_routes": {
+      "LOCAL_ONLY": 17,
+      "MASK": 63,
+      "SAFE": 20
+    },
+    "tags": {
+      "card_spaced": 3,
+      "card_unformatted": 14,
+      "long_paragraph": 12,
+      "multi_entity": 76,
+      "no_pii": 20,
+      "phone_unformatted": 2,
+      "spelled_digits": 5,
+      "ssn_no_separators": 4,
+      "ssn_spaced": 2,
+      "word_name": 20
+    }
+  },
+  "test": {
+    "file": "test.jsonl",
+    "sha256": "b83e389f7a35173115546ea3059f275d73b4f764b458e7b0e442a0c6bbceec51",
+    "messages": 400,
+    "no_pii": 80,
+    "spans_by_type": {
+      "ACCOUNT_NUMBER": 63,
+      "ADDRESS": 87,
+      "CLAIM_ID": 132,
+      "CREDIT_CARD": 63,
+      "DOB": 65,
+      "EMAIL": 100,
+      "EMPLOYER": 50,
+      "MEDICAL_CONDITION": 71,
+      "PERSON": 402,
+      "PHONE": 111,
+      "POLICY_ID": 152,
+      "ROUTING_NUMBER": 63,
+      "SSN": 93
+    },
+    "expected_routes": {
+      "LOCAL_ONLY": 63,
+      "MASK": 257,
+      "SAFE": 80
+    },
+    "tags": {
+      "card_spaced": 20,
+      "card_unformatted": 27,
+      "dob_two_digit_year": 14,
+      "hard_negative_date": 1,
+      "long_paragraph": 46,
+      "multi_entity": 287,
+      "no_pii": 80,
+      "phone_unformatted": 15,
+      "spelled_digits": 15,
+      "ssn_no_separators": 22,
+      "ssn_spaced": 12,
+      "word_name": 69
+    }
+  }
+}
