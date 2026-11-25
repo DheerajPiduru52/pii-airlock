@@ -21,6 +21,7 @@ dev = [
 
 [project.scripts]
 airlock-data = "pii_airlock.dataset:main"
+airlock-demo = "pii_airlock.demo:main"
 
 [build-system]
 requires = ["hatchling"]
