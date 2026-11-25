@@ -3,6 +3,11 @@
 Everything is invented. If `data/claims_seed.csv` exists, its columns are used in place of
 Faker values (see `SEED_COLUMNS`); otherwise every value is generated.
 
+Split design: a seeded third of the templates (PII, no-PII and filler sentences) is held out
+and never used for dev. Half of the test split is built only from those held-out templates
+(`unseen_template=True`); the other half uses the templates dev also sees. Every metric is
+reported on all test messages and again on the unseen-template subset.
+
 Usage:
     uv run airlock-data                 # write data/dev.jsonl, data/test.jsonl, data/manifest.json
     uv run airlock-data --show 5        # also print five sample messages with their spans
@@ -18,6 +23,7 @@ import json
 import random
 import re
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 from faker import Faker
@@ -31,6 +37,9 @@ N_MESSAGES = 500
 N_DEV = 100
 NO_PII_RATE = 0.20
 LONG_PARAGRAPH_RATE = 0.12
+HOLD_OUT_FRACTION = 1 / 3  # share of templates reserved for the test split only
+UNSEEN_TEST_SHARE = 0.5  # share of test messages built only from held-out templates
+SPELLED_RATE = 0.08  # share of card, account and routing numbers written as digit words
 
 _DATE_SHAPE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b")
 _PLACEHOLDER = re.compile(r"\{([A-Z_]+)(?:#(\w+))?\}|\[([a-z_]+)\]")
@@ -58,6 +67,79 @@ SEED_COLUMNS: dict[EntityType, tuple[str, ...]] = {
 
 def _spell(digits: str) -> str:
     return " ".join(_DIGIT_WORDS[int(c)] for c in digits if c.isdigit())
+
+
+def unspell_digits(text: str) -> str:
+    """Turn 'four one two' back into '412'. Text that is not digit words is returned as is."""
+    words = text.split()
+    if words and all(w in _DIGIT_WORDS for w in words):
+        return "".join(str(_DIGIT_WORDS.index(w)) for w in words)
+    return text
+
+
+def _types_in(template: str) -> set[str]:
+    return {m.group(1) for m in _PLACEHOLDER.finditer(template) if m.group(1)}
+
+
+def _is_balanced(items: list[str], held: frozenset[int]) -> bool:
+    """True if every entity type has 25-45% of its templates held out (and at least two)."""
+    for etype in EntityType:
+        using = [i for i, t in enumerate(items) if etype.value in _types_in(t)]
+        if not using:
+            continue
+        n_held = sum(1 for i in using if i in held)
+        if n_held < 2 or not 0.25 <= n_held / len(using) <= 0.45:
+            return False
+    return True
+
+
+def draw_held_out(items: list[str], seed: int, label: str) -> tuple[frozenset[int], int]:
+    """Draw the templates to reserve for test only. Returns (indices, attempts rejected).
+
+    A seeded random third. The draw is repeated (attempt 0, 1, 2, ...) until every entity
+    type has a similar share of its templates in both pools, so the unseen subset can measure
+    every type. That is selection for balance, not for difficulty, but it is selection: the
+    number of rejected draws is returned so it can be reported. Balance is counted in
+    templates, not in spans, so span counts per type still differ between dev and test.
+
+    The generator does not call this. It uses the frozen lists in _vocab.py (HELD_OUT_*),
+    which were produced by this function once; a test checks they still match.
+    """
+    k = round(len(items) * HOLD_OUT_FRACTION)
+    for attempt in range(10_000):
+        rng = random.Random(f"{seed}:{label}:holdout:{attempt}")
+        held = frozenset(rng.sample(range(len(items)), k))
+        if _is_balanced(items, held):
+            return held, attempt
+    raise RuntimeError(f"no balanced hold-out found for {label}; add more templates")
+
+
+@dataclass(frozen=True)
+class _Pool:
+    pii: list[tuple[str, str]]  # (template id, template)
+    safe: list[tuple[str, str]]
+    filler: list[str]
+
+
+def make_pools() -> tuple[_Pool, _Pool]:
+    """Return (seen, unseen) template pools. They share no template and no filler sentence."""
+
+    def split(
+        items: list[str], held: frozenset[int], label: str
+    ) -> tuple[list[tuple[str, str]], ...]:
+        tagged = [(f"{label}-{i:02d}", t) for i, t in enumerate(items)]
+        return (
+            [t for i, t in enumerate(tagged) if i not in held],
+            [t for i, t in enumerate(tagged) if i in held],
+        )
+
+    pii_seen, pii_unseen = split(V.PII_TEMPLATES, V.HELD_OUT_PII, "pii")
+    safe_seen, safe_unseen = split(V.SAFE_TEMPLATES, V.HELD_OUT_SAFE, "safe")
+    fill_seen, fill_unseen = split(V.FILLER_SENTENCES, V.HELD_OUT_FILLER, "filler")
+    return (
+        _Pool(pii_seen, safe_seen, [t for _, t in fill_seen]),
+        _Pool(pii_unseen, safe_unseen, [t for _, t in fill_unseen]),
+    )
 
 
 class _Context:
@@ -136,20 +218,29 @@ class _Context:
             else [number[i : i + 4] for i in range(0, 16, 4)]
         )
         roll = self.rng.random()
-        if roll < 0.40:
+        if roll < SPELLED_RATE:
+            self.tags.add("spelled_digits")
+            return _spell(number)
+        if roll < 0.44:
             self.tags.add("card_spaced")
             return " ".join(groups)
-        if roll < 0.60:
+        if roll < 0.62:
             return "-".join(groups)
         self.tags.add("card_unformatted")
         return number
 
+    def _maybe_spelled(self, digits: str) -> str:
+        if self.rng.random() < SPELLED_RATE:
+            self.tags.add("spelled_digits")
+            return _spell(digits)
+        return digits
+
     def _gen_routing_number(self) -> str:
         first_eight = self.rng.choice("0123") + self._digits(7)
-        return first_eight + aba_check_digit(first_eight)
+        return self._maybe_spelled(first_eight + aba_check_digit(first_eight))
 
     def _gen_account_number(self) -> str:
-        return self._digits(self.rng.randint(8, 12))
+        return self._maybe_spelled(self._digits(self.rng.randint(8, 12)))
 
     def _gen_email(self) -> str:
         first = self.fake.first_name().lower()
@@ -240,18 +331,23 @@ def render(template: str, ctx: _Context) -> tuple[str, list[Span]]:
     return "".join(out), spans
 
 
-def _build_pii_template(rng: random.Random) -> tuple[str, list[str]]:
-    """Pick a PII template, sometimes stretched into a long multi-entity paragraph."""
-    tags: list[str] = []
+def _build_pii_template(rng: random.Random, pool: _Pool) -> tuple[str, list[str], list[str]]:
+    """Pick a PII template from one pool, sometimes stretched into a long paragraph.
+
+    Returns (template text, tags, template ids). A long paragraph never mixes pools.
+    """
     if rng.random() >= LONG_PARAGRAPH_RATE:
-        return rng.choice(V.PII_TEMPLATES), tags
-    tags.append("long_paragraph")
+        tid, template = rng.choice(pool.pii)
+        return template, [], [tid]
     parts: list[str] = []
+    ids: list[str] = []
     while sum(len(p) for p in parts) < 600:
-        parts.append(rng.choice(V.FILLER_SENTENCES))
-        parts.append(rng.choice(V.PII_TEMPLATES))
-    parts.append(rng.choice(V.FILLER_SENTENCES))
-    return " ".join(parts), tags
+        parts.append(rng.choice(pool.filler))
+        tid, template = rng.choice(pool.pii)
+        parts.append(template)
+        ids.append(tid)
+    parts.append(rng.choice(pool.filler))
+    return " ".join(parts), ["long_paragraph"], ids
 
 
 def _load_seed_rows(path: Path) -> list[dict[str, str]]:
@@ -274,21 +370,34 @@ def generate(
     fake.seed_instance(seed)
     seed_rows = _load_seed_rows(seed_csv) if seed_csv and seed_csv.exists() else []
 
-    n_safe = round(n * NO_PII_RATE)
-    kinds = ["safe"] * n_safe + ["pii"] * (n - n_safe)
-    rng.shuffle(kinds)
+    seen_pool, unseen_pool = make_pools()
+
+    # Plan every message up front: which split, which template pool, PII or not. Each of the
+    # three groups (dev, test-seen, test-unseen) gets the same share of no-PII messages.
+    n_test = n - n_dev
+    n_unseen = round(n_test * UNSEEN_TEST_SHARE)
+    plan: list[tuple[str, bool, str]] = []
+    for split, unseen, count in (
+        ("dev", False, n_dev),
+        ("test", False, n_test - n_unseen),
+        ("test", True, n_unseen),
+    ):
+        n_safe = round(count * NO_PII_RATE)
+        plan += [(split, unseen, "safe")] * n_safe + [(split, unseen, "pii")] * (count - n_safe)
+    rng.shuffle(plan)
 
     drafts: list[tuple[str, LabeledMessage]] = []
     seen_texts: set[str] = set()
-    for i, kind in enumerate(kinds):
+    for i, (split, unseen, kind) in enumerate(plan):
         row = seed_rows[i % len(seed_rows)] if seed_rows else None
+        pool = unseen_pool if unseen else seen_pool
         for _attempt in range(50):  # reject duplicate texts so dev and test never overlap
             ctx = _Context(rng, fake, row)
             if kind == "safe":
-                pool = V.SAFE_COMPOSED if rng.random() < 0.65 else V.SAFE_TEMPLATES
-                template, extra = rng.choice(pool), []
+                tid, template = rng.choice(pool.safe)
+                extra, ids = [], [tid]
             else:
-                template, extra = _build_pii_template(rng)
+                template, extra, ids = _build_pii_template(rng, pool)
             text, spans = render(template, ctx)
             if row is not None or text not in seen_texts:
                 break
@@ -304,7 +413,7 @@ def generate(
             tags.append("no_pii")
         drafts.append(
             (
-                kind,
+                split,
                 LabeledMessage(
                     id="pending",
                     split="pending",
@@ -312,18 +421,14 @@ def generate(
                     spans=spans,
                     expected_route=expected_route(spans),
                     tags=sorted(set(tags)),
+                    template_ids=sorted(set(ids)),
+                    unseen_template=unseen,
                 ),
             )
         )
 
-    # Split so dev and test both hold the same share of no-PII messages.
-    dev_safe = round(n_dev * NO_PII_RATE)
-    safe = [m for k, m in drafts if k == "safe"]
-    pii = [m for k, m in drafts if k == "pii"]
-    dev_raw = safe[:dev_safe] + pii[: n_dev - dev_safe]
-    test_raw = safe[dev_safe:] + pii[n_dev - dev_safe :]
-    rng.shuffle(dev_raw)
-    rng.shuffle(test_raw)
+    dev_raw = [m for s, m in drafts if s == "dev"]
+    test_raw = [m for s, m in drafts if s == "test"]
 
     def finalize(items: list[LabeledMessage], split: str) -> list[LabeledMessage]:
         return [
@@ -359,6 +464,52 @@ def summarize(messages: list[LabeledMessage]) -> dict[str, object]:
     }
 
 
+def skeleton(message: LabeledMessage) -> str:
+    """The message with every sensitive value replaced by its type, e.g. 'My SSN is {SSN}'."""
+    text = message.text
+    for s in sorted(message.spans, key=lambda x: x.start, reverse=True):
+        text = f"{text[: s.start]}{{{s.type.value}}}{text[s.end :]}"
+    return text
+
+
+_PLAIN_WORDS = sorted({w for words in V.PLAIN.values() for w in words if w}, key=len, reverse=True)
+_PLAIN_RE = re.compile("|".join(re.escape(w) for w in _PLAIN_WORDS))
+
+
+def loose_skeleton(message: LabeledMessage) -> str:
+    """Skeleton with the plain vocabulary and every digit masked too, to catch near-duplicates."""
+    return re.sub(r"\d", "#", _PLAIN_RE.sub("[]", skeleton(message)))
+
+
+def overlap_report(dev: list[LabeledMessage], test: list[LabeledMessage]) -> dict[str, object]:
+    """How much of the test split looks like something dev has already shown."""
+    dev_skeletons = {skeleton(m) for m in dev}
+    dev_templates = {t for m in dev for t in m.template_ids}
+    unseen = [m for m in test if m.unseen_template]
+
+    dev_loose = {loose_skeleton(m) for m in dev}
+
+    def count_skeleton(msgs: list[LabeledMessage]) -> int:
+        return sum(1 for m in msgs if skeleton(m) in dev_skeletons)
+
+    def count_loose(msgs: list[LabeledMessage]) -> int:
+        return sum(1 for m in msgs if loose_skeleton(m) in dev_loose)
+
+    def count_template(msgs: list[LabeledMessage]) -> int:
+        return sum(1 for m in msgs if dev_templates & set(m.template_ids))
+
+    return {
+        "test_messages": len(test),
+        "test_sharing_skeleton_with_dev": count_skeleton(test),
+        "test_sharing_near_duplicate_skeleton_with_dev": count_loose(test),
+        "test_sharing_template_with_dev": count_template(test),
+        "unseen_subset_messages": len(unseen),
+        "unseen_sharing_skeleton_with_dev": count_skeleton(unseen),
+        "unseen_sharing_near_duplicate_skeleton_with_dev": count_loose(unseen),
+        "unseen_sharing_template_with_dev": count_template(unseen),
+    }
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -385,6 +536,18 @@ def main(argv: list[str] | None = None) -> None:
             "sha256": _sha256(args.out / "test.jsonl"),
             **summarize(test),
         },
+        "test_unseen_template_subset": summarize([m for m in test if m.unseen_template]),
+        "templates": {
+            "pii_total": len(V.PII_TEMPLATES),
+            "safe_total": len(V.SAFE_TEMPLATES),
+            "filler_total": len(V.FILLER_SENTENCES),
+            "pii_held_out": sorted(V.HELD_OUT_PII),
+            "safe_held_out": sorted(V.HELD_OUT_SAFE),
+            "held_out_drawn_with_seed": DEFAULT_SEED,
+            "pii_balanced_draws_rejected": draw_held_out(V.PII_TEMPLATES, DEFAULT_SEED, "pii")[1],
+            "filler_held_out": sorted(V.HELD_OUT_FILLER),
+        },
+        "overlap": overlap_report(dev, test),
     }
     (args.out / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
@@ -396,8 +559,30 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{name}: {s['messages']} messages, {s['no_pii']} without PII")
         print(f"  spans by type: {s['spans_by_type']}")
         print(f"  expected routes: {s['expected_routes']}")
+    unseen = summarize([m for m in test if m.unseen_template])
+    print(f"test, unseen-template subset: {unseen['messages']} messages")
+    print(f"  spans by type: {unseen['spans_by_type']}")
+    print(f"  expected routes: {unseen['expected_routes']}")
+    o = manifest["overlap"]
+    print(
+        f"skeleton overlap with dev: {o['test_sharing_skeleton_with_dev']}/{o['test_messages']} "
+        f"of all test, {o['unseen_sharing_skeleton_with_dev']}/{o['unseen_subset_messages']} "
+        "of the unseen-template subset"
+    )
+    print(
+        "near-duplicate skeleton overlap (digits and vocabulary masked too): "
+        f"{o['test_sharing_near_duplicate_skeleton_with_dev']}/{o['test_messages']} of all "
+        f"test, {o['unseen_sharing_near_duplicate_skeleton_with_dev']}/"
+        f"{o['unseen_subset_messages']} of the unseen-template subset"
+    )
+    print(
+        f"template overlap with dev: {o['test_sharing_template_with_dev']}/{o['test_messages']} "
+        f"of all test, {o['unseen_sharing_template_with_dev']}/{o['unseen_subset_messages']} "
+        "of the unseen-template subset"
+    )
     for m in test[: args.show]:
-        print(f"\n[{m.id}] route={m.expected_route.value} tags={m.tags}")
+        print(f"\n[{m.id}] route={m.expected_route.value} unseen={m.unseen_template}", end=" ")
+        print(f"tags={m.tags}")
         print(f"  {m.text}")
         for sp in m.spans:
             print(f"    {sp.type.value:<17} [{sp.start}:{sp.end}] {sp.text!r}")

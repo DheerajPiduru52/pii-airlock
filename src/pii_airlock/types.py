@@ -79,6 +79,10 @@ class LabeledMessage(BaseModel):
     spans: list[Span]
     expected_route: Route
     tags: list[str] = Field(default_factory=list)
+    # Which templates built this message, and whether they are held out from dev entirely.
+    # Every metric is reported twice: on all test messages and on the unseen-template subset.
+    template_ids: list[str] = Field(default_factory=list)
+    unseen_template: bool = False
 
     @model_validator(mode="after")
     def _check_spans(self) -> LabeledMessage:

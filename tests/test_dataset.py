@@ -6,7 +6,14 @@ from pathlib import Path
 import pytest
 
 from pii_airlock.checksums import aba_valid, luhn_valid
-from pii_airlock.dataset import N_DEV, N_MESSAGES, generate, load_jsonl, write_jsonl
+from pii_airlock.dataset import (
+    N_DEV,
+    N_MESSAGES,
+    generate,
+    load_jsonl,
+    unspell_digits,
+    write_jsonl,
+)
 from pii_airlock.types import EntityType, LabeledMessage, Route, Span, expected_route
 
 DEV, TEST = generate(seed=7)
@@ -60,8 +67,9 @@ def test_generated_cards_and_routing_numbers_have_valid_checksums() -> None:
     cards = [s for m in ALL for s in m.spans if s.type is EntityType.CREDIT_CARD]
     routing = [s for m in ALL for s in m.spans if s.type is EntityType.ROUTING_NUMBER]
     assert cards and routing
-    assert all(luhn_valid(s.text) for s in cards)
-    assert all(aba_valid(s.text) for s in routing)
+    # Spelled-out values ("four one two ...") are converted back to digits before checking.
+    assert all(luhn_valid(unspell_digits(s.text)) for s in cards)
+    assert all(aba_valid(unspell_digits(s.text)) for s in routing)
 
 
 def test_test_split_covers_every_entity_type() -> None:
