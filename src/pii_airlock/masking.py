@@ -62,6 +62,30 @@ def merge_spans(spans: Iterable[Span], text: str) -> list[Span]:
     return merged
 
 
+def occurrences(text: str, value: str) -> list[tuple[int, int]]:
+    """Every place `value` appears in `text` as a whole item, not inside a longer word."""
+    if not value:
+        return []
+    pattern = rf"(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])"
+    return [(m.start(), m.end()) for m in re.finditer(pattern, text)]
+
+
+def propagate(
+    text: str, spans: Iterable[Span], values: Iterable[tuple[EntityType, str]]
+) -> list[Span]:
+    """Add a span for every other occurrence of an already detected value.
+
+    A detector may flag a name once and miss its second mention, or flag it in one message of
+    a conversation and not in another. Once a value is known to be sensitive, every copy of it
+    is masked.
+    """
+    out = list(spans)
+    for etype, value in sorted(set(values), key=lambda v: -len(v[1])):
+        for start, end in occurrences(text, value):
+            out.append(Span(start=start, end=end, type=etype, text=value))
+    return merge_spans(out, text)
+
+
 def mask(text: str, spans: Iterable[Span], conversation_id: str, vault: Vault) -> MaskedText:
     """Replace every span with its token. The same value always gets the same token within a
     conversation, so the cloud model can still tell that two mentions are the same thing."""

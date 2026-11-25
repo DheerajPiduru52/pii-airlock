@@ -20,9 +20,11 @@ dev = [
 ]
 
 [project.scripts]
+airlock-audit = "pii_airlock.audit:cli"
 airlock-data = "pii_airlock.dataset:main"
 airlock-demo = "pii_airlock.demo:main"
 airlock-holdout = "pii_airlock.format_holdout:main"
+airlock-serve = "pii_airlock.app:serve"
 
 [build-system]
 requires = ["hatchling"]
@@ -38,6 +40,10 @@ cache-dir = ".uv-cache"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = [
+    # FastAPI's TestClient still imports httpx; the project uses httpx on purpose.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
 
 [tool.ruff]
 line-length = 100

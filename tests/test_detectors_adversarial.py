@@ -82,6 +82,7 @@ COVERED = [
     ("write o'brien@example.com ok", "o'brien@example.com"),
     ("write first!last@example.com ok", "first!last@example.com"),
     ("write <jane@example.museum> ok", "jane@example.museum"),
+    ("write jane.roe\uff20example.com ok", "jane.roe\uff20example.com"),  # full-width @
     ("write jane.doe at example dot com ok", "jane.doe at example dot com"),
     ("write jane(at)example(dot)org ok", "jane(at)example(dot)org"),
     # dates of birth

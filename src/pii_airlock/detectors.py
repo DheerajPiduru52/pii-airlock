@@ -25,6 +25,7 @@ import re
 import unicodedata
 
 from .checksums import luhn_valid
+from .tokens import TOKEN_RE
 from .types import EntityType, Span
 
 # A date with no birth-related word nearby counts as a date of birth only if its year is
@@ -52,6 +53,8 @@ def normalize(text: str) -> str:
             out.append("-")
         elif ch in _ZERO_WIDTH or (ch not in "\n\r\t" and unicodedata.category(ch) == "Zs"):
             out.append(" ")
+        elif ch in "\uff20\ufe6b":  # full-width and small "at" signs
+            out.append("@")
         elif not ch.isascii() and ch.isdigit():
             digit = unicodedata.digit(ch, None)
             out.append(str(digit) if digit is not None else ch)
@@ -280,6 +283,11 @@ def detect(text: str, *, all_dates: bool = False) -> list[Span]:
     """
     norm = normalize(text)
     c = _Collector(text, norm)
+
+    # 0. The gateway's own tokens are never data. Reserving them first means the egress guard
+    #    can run these rules on masked text without tripping over a token's hex digits.
+    for m in TOKEN_RE.finditer(text):
+        c.claim(m.start(), m.end(), None)
 
     # 1. Emails and IDs.
     for pattern, etype in (

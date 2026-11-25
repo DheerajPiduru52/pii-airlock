@@ -199,3 +199,11 @@ def test_classify_digits_defaults() -> None:
     assert classify_digits("4155550134", E.ACCOUNT_NUMBER) is E.ACCOUNT_NUMBER
     assert classify_digits("12345678", None) is E.ACCOUNT_NUMBER
     assert classify_digits("4539578763621486", None) is E.CREDIT_CARD
+
+
+def test_token_digits_are_ignored_even_next_to_a_telling_word() -> None:
+    """Regression: "SSN <SSN_123456>" once looked like a short account number after "SSN"."""
+    for etype in E:
+        for hex_id in ("123456", "a12345", "9876ab", "000000"):
+            text = f"SSN account card routing <{etype.value}_{hex_id}> ok"
+            assert found(text) == [], text

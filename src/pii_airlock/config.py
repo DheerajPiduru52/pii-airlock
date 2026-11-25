@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     vault_ttl_seconds: int = 86400
     audit_path: Path = Path("var/audit.jsonl")
     audit_hmac_key: str = ""
+    policy_path: Path = Path("policy.yaml")
+    cloud_timeout_seconds: float = 60.0
+    local_timeout_seconds: float = 120.0
+    host: str = "127.0.0.1"
+    port: int = 8088
 
 
 @lru_cache(maxsize=1)
