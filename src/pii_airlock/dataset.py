@@ -40,6 +40,10 @@ LONG_PARAGRAPH_RATE = 0.12
 HOLD_OUT_FRACTION = 1 / 3  # share of templates reserved for the test split only
 UNSEEN_TEST_SHARE = 0.5  # share of test messages built only from held-out templates
 SPELLED_RATE = 0.08  # share of card, account and routing numbers written as digit words
+# Share of each group built from RECENT_DOB_TEMPLATES (a date of birth in 2010 or later with
+# no birth word): 16 of 100 dev messages, 22 of each 200-message half of test.
+RECENT_DOB_SHARE_DEV = 0.16
+RECENT_DOB_SHARE_TEST = 0.11
 
 _DATE_SHAPE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b")
 _PLACEHOLDER = re.compile(r"\{([A-Z_]+)(?:#(\w+))?\}|\[([a-z_]+)\]")
@@ -93,7 +97,9 @@ def _is_balanced(items: list[str], held: frozenset[int]) -> bool:
     return True
 
 
-def draw_held_out(items: list[str], seed: int, label: str) -> tuple[frozenset[int], int]:
+def draw_held_out(
+    items: list[str], seed: int, label: str, balanced: bool = True
+) -> tuple[frozenset[int], int]:
     """Draw the templates to reserve for test only. Returns (indices, attempts rejected).
 
     A seeded random third. The draw is repeated (attempt 0, 1, 2, ...) until every entity
@@ -109,7 +115,7 @@ def draw_held_out(items: list[str], seed: int, label: str) -> tuple[frozenset[in
     for attempt in range(10_000):
         rng = random.Random(f"{seed}:{label}:holdout:{attempt}")
         held = frozenset(rng.sample(range(len(items)), k))
-        if _is_balanced(items, held):
+        if not balanced or _is_balanced(items, held):
             return held, attempt
     raise RuntimeError(f"no balanced hold-out found for {label}; add more templates")
 
@@ -119,6 +125,7 @@ class _Pool:
     pii: list[tuple[str, str]]  # (template id, template)
     safe: list[tuple[str, str]]
     filler: list[str]
+    recent_dob: list[tuple[str, str]]
 
 
 def make_pools() -> tuple[_Pool, _Pool]:
@@ -136,17 +143,25 @@ def make_pools() -> tuple[_Pool, _Pool]:
     pii_seen, pii_unseen = split(V.PII_TEMPLATES, V.HELD_OUT_PII, "pii")
     safe_seen, safe_unseen = split(V.SAFE_TEMPLATES, V.HELD_OUT_SAFE, "safe")
     fill_seen, fill_unseen = split(V.FILLER_SENTENCES, V.HELD_OUT_FILLER, "filler")
+    recent_seen, recent_unseen = split(V.RECENT_DOB_TEMPLATES, V.HELD_OUT_RECENT, "recent")
     return (
-        _Pool(pii_seen, safe_seen, [t for _, t in fill_seen]),
-        _Pool(pii_unseen, safe_unseen, [t for _, t in fill_unseen]),
+        _Pool(pii_seen, safe_seen, [t for _, t in fill_seen], recent_seen),
+        _Pool(pii_unseen, safe_unseen, [t for _, t in fill_unseen], recent_unseen),
     )
 
 
 class _Context:
     """Per-message value factory. Remembers keyed values and the hard-case tags it triggered."""
 
-    def __init__(self, rng: random.Random, fake: Faker, seed_row: dict[str, str] | None):
+    def __init__(
+        self,
+        rng: random.Random,
+        fake: Faker,
+        seed_row: dict[str, str] | None,
+        recent_dob: bool = False,
+    ):
         self.rng = rng
+        self.recent_dob = recent_dob  # dates of birth get a year of 2010 or later
         self.fake = fake
         self.seed_row = seed_row
         self.tags: set[str] = set()
@@ -169,7 +184,8 @@ class _Context:
     def _make(self, etype: EntityType) -> str:
         # A seed-row value is used once per type per message; further values are generated,
         # so two different people in one message never collapse into the same name.
-        if self.seed_row and etype not in self._seed_used:
+        from_seed = not (self.recent_dob and etype is EntityType.DOB)
+        if self.seed_row and from_seed and etype not in self._seed_used:
             for column in SEED_COLUMNS[etype]:
                 if self.seed_row.get(column):
                     self._seed_used.add(etype)
@@ -270,7 +286,11 @@ class _Context:
         return _spell(f"{area}{exch}{line}")
 
     def _gen_dob(self) -> str:
-        year = self.rng.randint(1935, 2006)
+        if self.recent_dob:
+            year = self.rng.randint(2010, 2024)
+            self.tags.add("dob_recent_no_birth_word")
+        else:
+            year = self.rng.randint(1935, 2006)
         month, day = self.rng.randint(1, 12), self.rng.randint(1, 28)
         names = [
             "January", "February", "March", "April", "May", "June", "July", "August",
@@ -383,7 +403,11 @@ def generate(
         ("test", True, n_unseen),
     ):
         n_safe = round(count * NO_PII_RATE)
-        plan += [(split, unseen, "safe")] * n_safe + [(split, unseen, "pii")] * (count - n_safe)
+        share = RECENT_DOB_SHARE_DEV if split == "dev" else RECENT_DOB_SHARE_TEST
+        n_recent = round(count * share)
+        plan += [(split, unseen, "safe")] * n_safe
+        plan += [(split, unseen, "recent")] * n_recent
+        plan += [(split, unseen, "pii")] * (count - n_safe - n_recent)
     rng.shuffle(plan)
 
     drafts: list[tuple[str, LabeledMessage]] = []
@@ -392,8 +416,11 @@ def generate(
         row = seed_rows[i % len(seed_rows)] if seed_rows else None
         pool = unseen_pool if unseen else seen_pool
         for _attempt in range(50):  # reject duplicate texts so dev and test never overlap
-            ctx = _Context(rng, fake, row)
-            if kind == "safe":
+            ctx = _Context(rng, fake, row, recent_dob=kind == "recent")
+            if kind == "recent":
+                tid, template = rng.choice(pool.recent_dob)
+                extra, ids = [], [tid]
+            elif kind == "safe":
                 tid, template = rng.choice(pool.safe)
                 extra, ids = [], [tid]
             else:
@@ -546,9 +573,23 @@ def main(argv: list[str] | None = None) -> None:
             "held_out_drawn_with_seed": DEFAULT_SEED,
             "pii_balanced_draws_rejected": draw_held_out(V.PII_TEMPLATES, DEFAULT_SEED, "pii")[1],
             "filler_held_out": sorted(V.HELD_OUT_FILLER),
+            "recent_dob_total": len(V.RECENT_DOB_TEMPLATES),
+            "recent_dob_held_out": sorted(V.HELD_OUT_RECENT),
         },
         "overlap": overlap_report(dev, test),
     }
+    holdout = args.out / "format_holdout.jsonl"
+    if holdout.exists():
+        # Frozen format variants written by a separate reviewer; see format_holdout.py.
+        from .format_holdout import category_counts, file_sha256
+
+        counts = category_counts(holdout)
+        manifest["format_holdout"] = {
+            "file": holdout.name,
+            "sha256": file_sha256(holdout),
+            "cases": sum(counts.values()),
+            "by_category": counts,
+        }
     (args.out / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
     )

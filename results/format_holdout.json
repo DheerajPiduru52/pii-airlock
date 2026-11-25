@@ -1,0 +1,127 @@
+{
+  "file": "data/format_holdout.jsonl",
+  "sha256": "73218983968fa5fadeb56ae9e30557f6418c652cba07c64a997fc88ee6877955",
+  "note": "Aggregate only. Rules are never tuned against this file.",
+  "dates_dob_heuristic": {
+    "cases": 153,
+    "missed": 21,
+    "miss_rate": 0.1373,
+    "by_category": {
+      "ACCOUNT_NUMBER": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 1
+      },
+      "CLAIM_ID": {
+        "cases": 17,
+        "missed": 3,
+        "miss_rate": 0.1765,
+        "covered_but_wrong_type": 0
+      },
+      "CREDIT_CARD": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 0
+      },
+      "DOB": {
+        "cases": 17,
+        "missed": 4,
+        "miss_rate": 0.2353,
+        "covered_but_wrong_type": 1
+      },
+      "EMAIL": {
+        "cases": 17,
+        "missed": 4,
+        "miss_rate": 0.2353,
+        "covered_but_wrong_type": 0
+      },
+      "PHONE": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 0
+      },
+      "POLICY_ID": {
+        "cases": 17,
+        "missed": 5,
+        "miss_rate": 0.2941,
+        "covered_but_wrong_type": 0
+      },
+      "ROUTING_NUMBER": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 6
+      },
+      "SSN": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 0
+      }
+    }
+  },
+  "dates_all": {
+    "cases": 153,
+    "missed": 18,
+    "miss_rate": 0.1176,
+    "by_category": {
+      "ACCOUNT_NUMBER": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 1
+      },
+      "CLAIM_ID": {
+        "cases": 17,
+        "missed": 3,
+        "miss_rate": 0.1765,
+        "covered_but_wrong_type": 0
+      },
+      "CREDIT_CARD": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 0
+      },
+      "DOB": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 1
+      },
+      "EMAIL": {
+        "cases": 17,
+        "missed": 4,
+        "miss_rate": 0.2353,
+        "covered_but_wrong_type": 0
+      },
+      "PHONE": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 0
+      },
+      "POLICY_ID": {
+        "cases": 17,
+        "missed": 5,
+        "miss_rate": 0.2941,
+        "covered_but_wrong_type": 0
+      },
+      "ROUTING_NUMBER": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 6
+      },
+      "SSN": {
+        "cases": 17,
+        "missed": 1,
+        "miss_rate": 0.0588,
+        "covered_but_wrong_type": 0
+      }
+    }
+  }
+}

@@ -211,3 +211,25 @@ SAFE_TEMPLATES = [
 HELD_OUT_PII = frozenset({2, 3, 5, 6, 11, 12, 17, 22, 27, 32, 33, 36, 39, 41, 42, 44})
 HELD_OUT_SAFE = frozenset({4, 5, 9, 11, 13, 14, 18, 23})
 HELD_OUT_FILLER = frozenset({3, 6, 7, 12, 14})
+
+# Dates of birth with NO birth word nearby and a year of 2010 or later (children and other
+# dependents). The rule detectors' date heuristic leaves these alone on purpose, so they
+# measure whether the local model catches what the heuristic misses. `{DOB}` in these
+# templates is always filled with a recent year. None may contain a birth word
+# (dob, born, birth, birthday, birthdate).
+RECENT_DOB_TEMPLATES = [
+    "Add dependent {PERSON}, {DOB}, to policy {POLICY_ID}.",
+    "Passenger list for claim {CLAIM_ID}: {PERSON#a} (driver), {PERSON#b}, {DOB} (rear seat).",
+    "{PERSON}, {DOB}. Is a minor covered under the parent's [coverage] coverage?",
+    "Minor claimant: {PERSON} / {DOB} / guardian phone {PHONE}.",
+    "The child, {PERSON} ({DOB}), was in a booster seat during the [peril]. Claim {CLAIM_ID}.",
+    "Update the household on {POLICY_ID}: remove {PERSON#a}, add {PERSON#b} {DOB}.",
+    "School form for {PERSON}, {DOB}, needs proof of insurance sent to {EMAIL}.",
+    "Learner's permit holder {PERSON}, {DOB}, is to be added to {POLICY_ID} next month.",
+    "Pediatric visit after the accident: patient {PERSON#a}, {DOB}, guarantor {PERSON#b}.",
+    "Dependents on file: {PERSON#a} {DOB#a}; {PERSON#b} {DOB#b}.",
+    "Car seat replacement request from {PERSON#a} for {PERSON#b}, {DOB}. Claim {CLAIM_ID}.",
+    "Youth sports waiver lists {PERSON} ({DOB}) under family policy {POLICY_ID}.",
+]
+# Drawn once with dataset.draw_held_out(..., balanced=False) and seed 20260101, then frozen.
+HELD_OUT_RECENT = frozenset({2, 6, 8, 11})

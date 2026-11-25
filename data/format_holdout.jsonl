@@ -1,0 +1,153 @@
+{"id": "fh-001", "category": "SSN", "text": "Claimant SSN is 412-67-3098. Please verify against the file.", "start": 16, "end": 27, "value": "412-67-3098"}
+{"id": "fh-002", "category": "SSN", "text": "Social: 537-21-8840 - can you check it against the policy record?", "start": 8, "end": 19, "value": "537-21-8840"}
+{"id": "fh-003", "category": "SSN", "text": "Please look up the claimant with social security number 289-54-1176.", "start": 56, "end": 67, "value": "289-54-1176"}
+{"id": "fh-004", "category": "SSN", "text": "The adjuster wrote down 603-18-7725 on the intake form.", "start": 24, "end": 35, "value": "603-18-7725"}
+{"id": "fh-005", "category": "SSN", "text": "Need to redact 345-92-0617 from the attached letter.", "start": 15, "end": 26, "value": "345-92-0617"}
+{"id": "fh-006", "category": "SSN", "text": "Her SSN is 412 67 3098 according to the new hire form.", "start": 11, "end": 22, "value": "412 67 3098"}
+{"id": "fh-007", "category": "SSN", "text": "Tax ID on the W-9 reads 537218840, can you format it?", "start": 24, "end": 33, "value": "537218840"}
+{"id": "fh-008", "category": "SSN", "text": "Driver gave SSN 289.54.1176 over the phone.", "start": 16, "end": 27, "value": "289.54.1176"}
+{"id": "fh-009", "category": "SSN", "text": "Insured (603-18-7725) called about the status.", "start": 9, "end": 20, "value": "603-18-7725"}
+{"id": "fh-010", "category": "SSN", "text": "Copied from the spreadsheet: SSN:345-92-0617 next to the claimant name.", "start": 33, "end": 44, "value": "345-92-0617"}
+{"id": "fh-011", "category": "SSN", "text": "The form shows ssn#412673098 but it looks truncated.", "start": 19, "end": 28, "value": "412673098"}
+{"id": "fh-012", "category": "SSN", "text": "Typed it as 537 - 21 - 8840 and the system rejected it.", "start": 12, "end": 27, "value": "537 - 21 - 8840"}
+{"id": "fh-013", "category": "SSN", "text": "Claimant dictated: two eight nine, five four, one one seven six, please confirm.", "start": 19, "end": 63, "value": "two eight nine, five four, one one seven six"}
+{"id": "fh-014", "category": "SSN", "text": "I see a double dash here: 603--18--7725 in the scan.", "start": 26, "end": 39, "value": "603--18--7725"}
+{"id": "fh-015", "category": "SSN", "text": "Pasted from PDF: 345-92-\n0617\nIs that the right claimant?", "start": 17, "end": 29, "value": "345-92-\n0617"}
+{"id": "fh-016", "category": "SSN", "text": "The missing hyphen version 289-541176 keeps showing up in the export.", "start": 27, "end": 37, "value": "289-541176"}
+{"id": "fh-017", "category": "SSN", "text": "Can you mask [412-67-3098] before I forward this email?", "start": 14, "end": 25, "value": "412-67-3098"}
+{"id": "fh-018", "category": "CREDIT_CARD", "text": "Customer paid the deductible with card 4539 7418 5296 3074.", "start": 39, "end": 58, "value": "4539 7418 5296 3074"}
+{"id": "fh-019", "category": "CREDIT_CARD", "text": "Card on file: 5412-7418-5296-3073 exp 08/28.", "start": 14, "end": 33, "value": "5412-7418-5296-3073"}
+{"id": "fh-020", "category": "CREDIT_CARD", "text": "Please charge the policy fee to 3752 963074 18526.", "start": 32, "end": 49, "value": "3752 963074 18526"}
+{"id": "fh-021", "category": "CREDIT_CARD", "text": "Her Discover number is 6011 7418 5296 3076, can you process the refund?", "start": 23, "end": 42, "value": "6011 7418 5296 3076"}
+{"id": "fh-022", "category": "CREDIT_CARD", "text": "Refund of 45 dollars goes to 4716741852963079 per the insured.", "start": 29, "end": 45, "value": "4716741852963079"}
+{"id": "fh-023", "category": "CREDIT_CARD", "text": "The Amex 3452-963074-18523 was declined twice.", "start": 9, "end": 26, "value": "3452-963074-18523"}
+{"id": "fh-024", "category": "CREDIT_CARD", "text": "Mastercard 5105741852963075, billing zip matches.", "start": 11, "end": 27, "value": "5105741852963075"}
+{"id": "fh-025", "category": "CREDIT_CARD", "text": "Visa: 4024.7418.5296.3076 (from the adjuster note).", "start": 6, "end": 25, "value": "4024.7418.5296.3076"}
+{"id": "fh-026", "category": "CREDIT_CARD", "text": "He read out the card: four, five, three, nine, seven, four, one, eight, five, two, nine, six, three, zero, seven, four. I wrote it down.", "start": 22, "end": 118, "value": "four, five, three, nine, seven, four, one, eight, five, two, nine, six, three, zero, seven, four"}
+{"id": "fh-027", "category": "CREDIT_CARD", "text": "Cc#4716741852963079 on the payment screen is blank for CVV.", "start": 3, "end": 19, "value": "4716741852963079"}
+{"id": "fh-028", "category": "CREDIT_CARD", "text": "Paste from the sheet: 2221  7418  5296  3071 then the expiry column.", "start": 22, "end": 44, "value": "2221  7418  5296  3071"}
+{"id": "fh-029", "category": "CREDIT_CARD", "text": "The card number (6500 7418 5296 3074) needs to be removed from the notes.", "start": 17, "end": 36, "value": "6500 7418 5296 3074"}
+{"id": "fh-030", "category": "CREDIT_CARD", "text": "Old Visa with 13 digits: 4485 741 852 965, it may be expired.", "start": 25, "end": 41, "value": "4485 741 852 965"}
+{"id": "fh-031", "category": "CREDIT_CARD", "text": "Typo version in the ticket: 5412 7418 5296 3076 -- please double check.", "start": 28, "end": 47, "value": "5412 7418 5296 3076"}
+{"id": "fh-032", "category": "CREDIT_CARD", "text": "Card:375296307418526 in the memo field.", "start": 5, "end": 20, "value": "375296307418526"}
+{"id": "fh-033", "category": "CREDIT_CARD", "text": "Insured card is 4539\n7418\n5296\n3074\nand she wants it applied to the premium.", "start": 16, "end": 35, "value": "4539\n7418\n5296\n3074"}
+{"id": "fh-034", "category": "CREDIT_CARD", "text": "Typed with an extra space: 6011 7418 5296 30 76 on file.", "start": 27, "end": 47, "value": "6011 7418 5296 30 76"}
+{"id": "fh-035", "category": "ROUTING_NUMBER", "text": "Routing number is 021000021 for the ACH refund.", "start": 18, "end": 27, "value": "021000021"}
+{"id": "fh-036", "category": "ROUTING_NUMBER", "text": "Send the settlement to bank routing 011000015.", "start": 36, "end": 45, "value": "011000015"}
+{"id": "fh-037", "category": "ROUTING_NUMBER", "text": "ABA 121000358 on the voided check.", "start": 4, "end": 13, "value": "121000358"}
+{"id": "fh-038", "category": "ROUTING_NUMBER", "text": "Direct deposit routing: 026009593 please confirm.", "start": 24, "end": 33, "value": "026009593"}
+{"id": "fh-039", "category": "ROUTING_NUMBER", "text": "The payee RTN is 111000025, and the account is set up.", "start": 17, "end": 26, "value": "111000025"}
+{"id": "fh-040", "category": "ROUTING_NUMBER", "text": "Routing # 061000052 from the check image.", "start": 10, "end": 19, "value": "061000052"}
+{"id": "fh-041", "category": "ROUTING_NUMBER", "text": "Her credit union routing number is 267084131.", "start": 35, "end": 44, "value": "267084131"}
+{"id": "fh-042", "category": "ROUTING_NUMBER", "text": "Wire instructions list 071000013 as the ABA.", "start": 23, "end": 32, "value": "071000013"}
+{"id": "fh-043", "category": "ROUTING_NUMBER", "text": "Please verify the transit number 063100277 with the bank.", "start": 33, "end": 42, "value": "063100277"}
+{"id": "fh-044", "category": "ROUTING_NUMBER", "text": "Routing:124003116 was typed on the form.", "start": 8, "end": 17, "value": "124003116"}
+{"id": "fh-045", "category": "ROUTING_NUMBER", "text": "rt#053000196 pasted from the email signature.", "start": 3, "end": 12, "value": "053000196"}
+{"id": "fh-046", "category": "ROUTING_NUMBER", "text": "Read back as zero two one zero zero zero zero two one from the voicemail.", "start": 13, "end": 53, "value": "zero two one zero zero zero zero two one"}
+{"id": "fh-047", "category": "ROUTING_NUMBER", "text": "The sheet has 021 000 021 in the routing column.", "start": 14, "end": 25, "value": "021 000 021"}
+{"id": "fh-048", "category": "ROUTING_NUMBER", "text": "Routing number (102001017) looks right to me.", "start": 16, "end": 25, "value": "102001017"}
+{"id": "fh-049", "category": "ROUTING_NUMBER", "text": "Check the number 0210-00021 on the refund form.", "start": 17, "end": 27, "value": "0210-00021"}
+{"id": "fh-050", "category": "ROUTING_NUMBER", "text": "Digits 081-000-032 are listed as the ABA in the PDF.", "start": 7, "end": 18, "value": "081-000-032"}
+{"id": "fh-051", "category": "ROUTING_NUMBER", "text": "Routing: 011000\n015\nfrom the scanned check.", "start": 9, "end": 19, "value": "011000\n015"}
+{"id": "fh-052", "category": "ACCOUNT_NUMBER", "text": "Account number is 4829105733 at the credit union.", "start": 18, "end": 28, "value": "4829105733"}
+{"id": "fh-053", "category": "ACCOUNT_NUMBER", "text": "Deposit to checking account 00123456789.", "start": 28, "end": 39, "value": "00123456789"}
+{"id": "fh-054", "category": "ACCOUNT_NUMBER", "text": "Her savings account 7714092, please verify.", "start": 20, "end": 27, "value": "7714092"}
+{"id": "fh-055", "category": "ACCOUNT_NUMBER", "text": "The bank account on the form reads 30918274650217 for the vendor payment.", "start": 35, "end": 49, "value": "30918274650217"}
+{"id": "fh-056", "category": "ACCOUNT_NUMBER", "text": "Acct 550291 was closed last year.", "start": 5, "end": 11, "value": "550291"}
+{"id": "fh-057", "category": "ACCOUNT_NUMBER", "text": "Account No. 48291057 is on the voided check.", "start": 12, "end": 20, "value": "48291057"}
+{"id": "fh-058", "category": "ACCOUNT_NUMBER", "text": "Refund to acct#4829105733 please.", "start": 15, "end": 25, "value": "4829105733"}
+{"id": "fh-059", "category": "ACCOUNT_NUMBER", "text": "The sheet shows account 4829-1057-33 in column C.", "start": 24, "end": 36, "value": "4829-1057-33"}
+{"id": "fh-060", "category": "ACCOUNT_NUMBER", "text": "Direct deposit acct 4829 1057 33 per the claimant.", "start": 20, "end": 32, "value": "4829 1057 33"}
+{"id": "fh-061", "category": "ACCOUNT_NUMBER", "text": "Copied from Excel: '004829105733 which dropped the leading zeros.", "start": 20, "end": 32, "value": "004829105733"}
+{"id": "fh-062", "category": "ACCOUNT_NUMBER", "text": "Spreadsheet export had 4,829,105,733 as the account.", "start": 23, "end": 36, "value": "4,829,105,733"}
+{"id": "fh-063", "category": "ACCOUNT_NUMBER", "text": "He said the account is seven seven one four zero nine two, then hung up.", "start": 23, "end": 57, "value": "seven seven one four zero nine two"}
+{"id": "fh-064", "category": "ACCOUNT_NUMBER", "text": "Acct:91827364 with a note to call back.", "start": 5, "end": 13, "value": "91827364"}
+{"id": "fh-065", "category": "ACCOUNT_NUMBER", "text": "Account (6620481937) should receive the payout.", "start": 9, "end": 19, "value": "6620481937"}
+{"id": "fh-066", "category": "ACCOUNT_NUMBER", "text": "Typed account as 4829  1057  33 with double spaces.", "start": 17, "end": 31, "value": "4829  1057  33"}
+{"id": "fh-067", "category": "ACCOUNT_NUMBER", "text": "Checking acct number 1234-5678 was in the email footer.", "start": 21, "end": 30, "value": "1234-5678"}
+{"id": "fh-068", "category": "ACCOUNT_NUMBER", "text": "Vendor account:\n90417263518\nplease update the payee record.", "start": 16, "end": 27, "value": "90417263518"}
+{"id": "fh-069", "category": "EMAIL", "text": "Send the estimate to maria.lopez@example.com.", "start": 21, "end": 44, "value": "maria.lopez@example.com"}
+{"id": "fh-070", "category": "EMAIL", "text": "Claimant email: jtaylor84@example.org - please update.", "start": 16, "end": 37, "value": "jtaylor84@example.org"}
+{"id": "fh-071", "category": "EMAIL", "text": "Reach the insured at rob_hughes@mailbox.example.net after 5pm.", "start": 21, "end": 51, "value": "rob_hughes@mailbox.example.net"}
+{"id": "fh-072", "category": "EMAIL", "text": "Forward the letter to dana.k+claims@example.com and cc me.", "start": 22, "end": 47, "value": "dana.k+claims@example.com"}
+{"id": "fh-073", "category": "EMAIL", "text": "Her address is SUSAN.WEBB@EXAMPLE.COM in all caps in the system.", "start": 15, "end": 37, "value": "SUSAN.WEBB@EXAMPLE.COM"}
+{"id": "fh-074", "category": "EMAIL", "text": "Contact <p.nguyen@example.co.uk>, he prefers email.", "start": 9, "end": 31, "value": "p.nguyen@example.co.uk"}
+{"id": "fh-075", "category": "EMAIL", "text": "Email:carl.ames@example.com is what is on the form.", "start": 6, "end": 27, "value": "carl.ames@example.com"}
+{"id": "fh-076", "category": "EMAIL", "text": "Their email is l.owens@mail.example.edu per the intake.", "start": 15, "end": 39, "value": "l.owens@mail.example.edu"}
+{"id": "fh-077", "category": "EMAIL", "text": "Vendor said to write to (billing@brightroof.example.com) for invoices.", "start": 25, "end": 55, "value": "billing@brightroof.example.com"}
+{"id": "fh-078", "category": "EMAIL", "text": "Please remove tom.r@example.com, from the distribution list.", "start": 14, "end": 31, "value": "tom.r@example.com"}
+{"id": "fh-079", "category": "EMAIL", "text": "Typed as angela.m @example.com with a stray space in the ticket.", "start": 9, "end": 30, "value": "angela.m @example.com"}
+{"id": "fh-080", "category": "EMAIL", "text": "The customer spelled it out as jordan dot reyes at example dot com.", "start": 31, "end": 66, "value": "jordan dot reyes at example dot com"}
+{"id": "fh-081", "category": "EMAIL", "text": "Mailto link: mailto:hank.fisher@example.com was in the PDF.", "start": 13, "end": 43, "value": "mailto:hank.fisher@example.com"}
+{"id": "fh-082", "category": "EMAIL", "text": "Sheet cell reads \"ellen.park@example.com\" for the claimant.", "start": 18, "end": 40, "value": "ellen.park@example.com"}
+{"id": "fh-083", "category": "EMAIL", "text": "Wrong address first.last@@example.com keeps bouncing.", "start": 14, "end": 37, "value": "first.last@@example.com"}
+{"id": "fh-084", "category": "EMAIL", "text": "Reply to kim-w_88@sub.example.com;", "start": 9, "end": 33, "value": "kim-w_88@sub.example.com"}
+{"id": "fh-085", "category": "EMAIL", "text": "Email\njo.diaz@example.com\nis what the adjuster wrote on the note.", "start": 6, "end": 25, "value": "jo.diaz@example.com"}
+{"id": "fh-086", "category": "PHONE", "text": "Call the insured at (415) 555-0132 tomorrow morning.", "start": 20, "end": 34, "value": "(415) 555-0132"}
+{"id": "fh-087", "category": "PHONE", "text": "Her cell is 415-555-0132.", "start": 12, "end": 24, "value": "415-555-0132"}
+{"id": "fh-088", "category": "PHONE", "text": "Callback number: 212-555-0187 ext. 4.", "start": 17, "end": 29, "value": "212-555-0187"}
+{"id": "fh-089", "category": "PHONE", "text": "Claimant can be reached at 303.555.0149 after lunch.", "start": 27, "end": 39, "value": "303.555.0149"}
+{"id": "fh-090", "category": "PHONE", "text": "Phone: +1 415 555 0132 per the voicemail.", "start": 7, "end": 22, "value": "+1 415 555 0132"}
+{"id": "fh-091", "category": "PHONE", "text": "Body shop number 4155550132 is in the notes.", "start": 17, "end": 27, "value": "4155550132"}
+{"id": "fh-092", "category": "PHONE", "text": "Try 415 555 0132 first.", "start": 4, "end": 16, "value": "415 555 0132"}
+{"id": "fh-093", "category": "PHONE", "text": "Office line: 1-800-555-0166 for the mailroom.", "start": 13, "end": 27, "value": "1-800-555-0166"}
+{"id": "fh-094", "category": "PHONE", "text": "Tel:713-555-0108 on the letterhead.", "start": 4, "end": 16, "value": "713-555-0108"}
+{"id": "fh-095", "category": "PHONE", "text": "Call (206-555-0175) and ask for Gene.", "start": 6, "end": 18, "value": "206-555-0175"}
+{"id": "fh-096", "category": "PHONE", "text": "The number in the PDF is (415)555-0132 with no space.", "start": 25, "end": 38, "value": "(415)555-0132"}
+{"id": "fh-097", "category": "PHONE", "text": "He left a message: four one five, five five five, zero one three two.", "start": 19, "end": 68, "value": "four one five, five five five, zero one three two"}
+{"id": "fh-098", "category": "PHONE", "text": "Contact ph 415/555-0132 or email.", "start": 11, "end": 23, "value": "415/555-0132"}
+{"id": "fh-099", "category": "PHONE", "text": "Typo number 415--555--0132 in the ticket.", "start": 12, "end": 26, "value": "415--555--0132"}
+{"id": "fh-100", "category": "PHONE", "text": "Pasted from the spreadsheet: +1 (602) 555-0123 in column F.", "start": 29, "end": 46, "value": "+1 (602) 555-0123"}
+{"id": "fh-101", "category": "PHONE", "text": "Call back on 415 555 01\n32 when you can.", "start": 13, "end": 26, "value": "415 555 01\n32"}
+{"id": "fh-102", "category": "PHONE", "text": "Phone#312-555-0194 was written on the sticky note.", "start": 6, "end": 18, "value": "312-555-0194"}
+{"id": "fh-103", "category": "DOB", "text": "Claimant was born on 03/14/1985.", "start": 21, "end": 31, "value": "03/14/1985"}
+{"id": "fh-104", "category": "DOB", "text": "DOB: 1979-11-02 per the application.", "start": 5, "end": 15, "value": "1979-11-02"}
+{"id": "fh-105", "category": "DOB", "text": "Date of birth July 4, 1968 on the driver license.", "start": 14, "end": 26, "value": "July 4, 1968"}
+{"id": "fh-106", "category": "DOB", "text": "His birthday is 12/25/1990 so the file was flagged.", "start": 16, "end": 26, "value": "12/25/1990"}
+{"id": "fh-107", "category": "DOB", "text": "Insured born 3/4/85 according to the intake form.", "start": 13, "end": 19, "value": "3/4/85"}
+{"id": "fh-108", "category": "DOB", "text": "The policyholder, DOB 08-19-1972, asked about coverage.", "start": 22, "end": 32, "value": "08-19-1972"}
+{"id": "fh-109", "category": "DOB", "text": "Date of birth: 14 Mar 1985 - please confirm.", "start": 15, "end": 26, "value": "14 Mar 1985"}
+{"id": "fh-110", "category": "DOB", "text": "Claimant DOB reads 05.22.1961 in the PDF.", "start": 19, "end": 29, "value": "05.22.1961"}
+{"id": "fh-111", "category": "DOB", "text": "She was born June 9th, 1994 in Ohio.", "start": 13, "end": 27, "value": "June 9th, 1994"}
+{"id": "fh-112", "category": "DOB", "text": "Dictated: born March fourteenth, nineteen eighty-five, I think.", "start": 15, "end": 53, "value": "March fourteenth, nineteen eighty-five"}
+{"id": "fh-113", "category": "DOB", "text": "Dependent 06/02/2012 is listed on the policy.", "start": 10, "end": 20, "value": "06/02/2012"}
+{"id": "fh-114", "category": "DOB", "text": "The driver is listed as 1983-02-27 in the report.", "start": 24, "end": 34, "value": "1983-02-27"}
+{"id": "fh-115", "category": "DOB", "text": "Please verify the claimant, Oct 3, 1976, against the record.", "start": 28, "end": 39, "value": "Oct 3, 1976"}
+{"id": "fh-116", "category": "DOB", "text": "Minor claimant: 2011-09-15 and the guardian signed.", "start": 16, "end": 26, "value": "2011-09-15"}
+{"id": "fh-117", "category": "DOB", "text": "Adjuster note: 1/7/2014 for the child on the auto policy.", "start": 15, "end": 23, "value": "1/7/2014"}
+{"id": "fh-118", "category": "DOB", "text": "The covered person (04/30/1958) is retiring.", "start": 20, "end": 30, "value": "04/30/1958"}
+{"id": "fh-119", "category": "DOB", "text": "Spreadsheet lists the claimant as 03141985 with no separators.", "start": 34, "end": 42, "value": "03141985"}
+{"id": "fh-120", "category": "CLAIM_ID", "text": "Please pull up claim CLM-2024-123456.", "start": 21, "end": 36, "value": "CLM-2024-123456"}
+{"id": "fh-121", "category": "CLAIM_ID", "text": "Status of CLM-2023-554210 please?", "start": 10, "end": 25, "value": "CLM-2023-554210"}
+{"id": "fh-122", "category": "CLAIM_ID", "text": "The adjuster closed CLM-2022-908172 yesterday.", "start": 20, "end": 35, "value": "CLM-2022-908172"}
+{"id": "fh-123", "category": "CLAIM_ID", "text": "Attach the photos to CLM-2024-300417 in the system.", "start": 21, "end": 36, "value": "CLM-2024-300417"}
+{"id": "fh-124", "category": "CLAIM_ID", "text": "Reopen clm-2024-123456 for review.", "start": 7, "end": 22, "value": "clm-2024-123456"}
+{"id": "fh-125", "category": "CLAIM_ID", "text": "Claim number CLM 2024 123456 is pending.", "start": 13, "end": 28, "value": "CLM 2024 123456"}
+{"id": "fh-126", "category": "CLAIM_ID", "text": "See CLM2024123456 for the original estimate.", "start": 4, "end": 17, "value": "CLM2024123456"}
+{"id": "fh-127", "category": "CLAIM_ID", "text": "Re: CLM-24-554210 - shorthand the customer used.", "start": 4, "end": 17, "value": "CLM-24-554210"}
+{"id": "fh-128", "category": "CLAIM_ID", "text": "Claim#CLM-2023-777002 was in the subject line.", "start": 6, "end": 21, "value": "CLM-2023-777002"}
+{"id": "fh-129", "category": "CLAIM_ID", "text": "Duplicate of Clm_2024_908172 I believe.", "start": 13, "end": 28, "value": "Clm_2024_908172"}
+{"id": "fh-130", "category": "CLAIM_ID", "text": "Typed with en dashes: CLM–2024–123456 from the PDF.", "start": 22, "end": 37, "value": "CLM–2024–123456"}
+{"id": "fh-131", "category": "CLAIM_ID", "text": "The ticket says (CLM-2022-300417) but it is missing a note.", "start": 17, "end": 32, "value": "CLM-2022-300417"}
+{"id": "fh-132", "category": "CLAIM_ID", "text": "Claimant read out C L M twenty twenty-four one two three four five six.", "start": 18, "end": 70, "value": "C L M twenty twenty-four one two three four five six"}
+{"id": "fh-133", "category": "CLAIM_ID", "text": "Check CLM-2024- 123456 for the subrogation.", "start": 6, "end": 22, "value": "CLM-2024- 123456"}
+{"id": "fh-134", "category": "CLAIM_ID", "text": "Typo in ref: CLM-2O24-123456 (letter O).", "start": 13, "end": 28, "value": "CLM-2O24-123456"}
+{"id": "fh-135", "category": "CLAIM_ID", "text": "Case CLM-2024-123 456 from the spreadsheet cell.", "start": 5, "end": 21, "value": "CLM-2024-123 456"}
+{"id": "fh-136", "category": "CLAIM_ID", "text": "Link this to CLM/2023/554210 and close the other.", "start": 13, "end": 28, "value": "CLM/2023/554210"}
+{"id": "fh-137", "category": "POLICY_ID", "text": "The policy number is POL-AB1234567.", "start": 21, "end": 34, "value": "POL-AB1234567"}
+{"id": "fh-138", "category": "POLICY_ID", "text": "Look up POL-XY7654321 to confirm coverage.", "start": 8, "end": 21, "value": "POL-XY7654321"}
+{"id": "fh-139", "category": "POLICY_ID", "text": "Insured holds POL-QR3345678 for the auto line.", "start": 14, "end": 27, "value": "POL-QR3345678"}
+{"id": "fh-140", "category": "POLICY_ID", "text": "Is POL-MN2208841 still active?", "start": 3, "end": 16, "value": "POL-MN2208841"}
+{"id": "fh-141", "category": "POLICY_ID", "text": "Cancel pol-ab1234567 effective today.", "start": 7, "end": 20, "value": "pol-ab1234567"}
+{"id": "fh-142", "category": "POLICY_ID", "text": "Policy POL AB1234567 renews in March.", "start": 7, "end": 20, "value": "POL AB1234567"}
+{"id": "fh-143", "category": "POLICY_ID", "text": "On file as POLAB1234567 in the old system.", "start": 11, "end": 23, "value": "POLAB1234567"}
+{"id": "fh-144", "category": "POLICY_ID", "text": "Policy#POL-XY7654321 on the declarations page.", "start": 7, "end": 20, "value": "POL-XY7654321"}
+{"id": "fh-145", "category": "POLICY_ID", "text": "The customer typed POL-AB-1234567 in the web form.", "start": 19, "end": 33, "value": "POL-AB-1234567"}
+{"id": "fh-146", "category": "POLICY_ID", "text": "Reference POL-AB 1234567 from the email.", "start": 10, "end": 24, "value": "POL-AB 1234567"}
+{"id": "fh-147", "category": "POLICY_ID", "text": "Mistyped as P0L-QR3345678 (zero instead of O).", "start": 12, "end": 25, "value": "P0L-QR3345678"}
+{"id": "fh-148", "category": "POLICY_ID", "text": "The PDF has POL–MN2208841 with an en dash.", "start": 12, "end": 25, "value": "POL–MN2208841"}
+{"id": "fh-149", "category": "POLICY_ID", "text": "Verify (POL-TK9081726) for me.", "start": 8, "end": 21, "value": "POL-TK9081726"}
+{"id": "fh-150", "category": "POLICY_ID", "text": "Dictated: P O L A B one two three four five six seven.", "start": 10, "end": 53, "value": "P O L A B one two three four five six seven"}
+{"id": "fh-151", "category": "POLICY_ID", "text": "Spreadsheet shows Pol_AB1234567 in column B.", "start": 18, "end": 31, "value": "Pol_AB1234567"}
+{"id": "fh-152", "category": "POLICY_ID", "text": "Her policy POL- XY7654321 lapsed last month.", "start": 11, "end": 25, "value": "POL- XY7654321"}
+{"id": "fh-153", "category": "POLICY_ID", "text": "Policy no. POL-AB 123 4567 on the scanned letter.", "start": 11, "end": 26, "value": "POL-AB 123 4567"}

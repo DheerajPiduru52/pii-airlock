@@ -1,0 +1,31 @@
+# PII Airlock routing policy. Every entity type must appear in exactly one of the two lists.
+
+# How the rule detectors treat dates:
+#   dob_heuristic  a date is a date of birth if a birth word is nearby or its year is before
+#                  2010. Recent dates (loss dates, renewals) stay readable. The local model is
+#                  responsible for the dates this leaves alone.
+#   all            every date is masked.
+# Whatever is set here, the gateway masks every date whenever the local model is unavailable.
+dates: dob_heuristic
+
+# A message containing any of these never leaves the machine. The local model answers it.
+local_only:
+  - MEDICAL_CONDITION
+
+# These are swapped for tokens before the message goes to the cloud model.
+mask:
+  - SSN
+  - CREDIT_CARD
+  - ROUTING_NUMBER
+  - ACCOUNT_NUMBER
+  - EMAIL
+  - PHONE
+  - DOB
+  - CLAIM_ID
+  - POLICY_ID
+  - PERSON
+  - ADDRESS
+  - EMPLOYER
+
+# A message with more sensitive values than this is kept local instead of masked.
+max_entities_per_message: 25

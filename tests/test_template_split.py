@@ -44,7 +44,9 @@ def test_pools_are_disjoint() -> None:
 
 
 def test_dev_never_uses_a_held_out_template() -> None:
-    held = {i for i, _ in UNSEEN_POOL.pii} | {i for i, _ in UNSEEN_POOL.safe}
+    held = {
+        i for pool in (UNSEEN_POOL.pii, UNSEEN_POOL.safe, UNSEEN_POOL.recent_dob) for i, _ in pool
+    }
     assert not any(m.unseen_template for m in DEV)
     assert not {t for m in DEV for t in m.template_ids} & held
     for m in DEV:
@@ -52,7 +54,9 @@ def test_dev_never_uses_a_held_out_template() -> None:
 
 
 def test_unseen_subset_uses_only_held_out_templates() -> None:
-    held = {i for i, _ in UNSEEN_POOL.pii} | {i for i, _ in UNSEEN_POOL.safe}
+    held = {
+        i for pool in (UNSEEN_POOL.pii, UNSEEN_POOL.safe, UNSEEN_POOL.recent_dob) for i, _ in pool
+    }
     for m in UNSEEN_TEST:
         assert m.template_ids and set(m.template_ids) <= held
         assert not any(f in m.text for f in SEEN_POOL.filler)
@@ -115,7 +119,11 @@ def test_frozen_hold_out_lists_still_match_the_seeded_draw() -> None:
 
 def test_hold_out_does_not_depend_on_the_data_seed() -> None:
     dev, test = generate(seed=99)
-    held = {f"pii-{i:02d}" for i in V.HELD_OUT_PII} | {f"safe-{i:02d}" for i in V.HELD_OUT_SAFE}
+    held = (
+        {f"pii-{i:02d}" for i in V.HELD_OUT_PII}
+        | {f"safe-{i:02d}" for i in V.HELD_OUT_SAFE}
+        | {f"recent-{i:02d}" for i in V.HELD_OUT_RECENT}
+    )
     assert not {t for m in dev for t in m.template_ids} & held
     assert all(set(m.template_ids) <= held for m in test if m.unseen_template)
 
