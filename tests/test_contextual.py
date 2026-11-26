@@ -338,9 +338,9 @@ def test_model_only_mode_and_health_report(tmp_path: Path) -> None:
     assert health["detectors"] == "model"
     assert health["contextual"] == {
         "model": "scripted",
-        "thinking": False,
+        "thinking": True,
         "temperature": 0.0,
-        "examples": "turns",
+        "examples": "inline",
     }
     # The model did not list the phone number. The rules are off in this mode, but the
     # egress guard still runs them and blocks the request.
@@ -487,3 +487,52 @@ def test_thinking_needs_the_inline_examples_layout() -> None:
     messages = local.detector_calls[0]["messages"]
     assert [m["role"] for m in messages] == ["system", "user"]
     assert "Examples:" in messages[0]["content"]
+
+
+# -- choosing the detector settings -----------------------------------------------------------
+
+
+def _row(
+    recall: float, p50: float, temp: float, halluc: int = 0, failures: int = 0
+) -> dict[str, Any]:
+    return {
+        "examples": "inline",
+        "thinking": True,
+        "temperature": temp,
+        "failures": failures,
+        "hallucinated_spans": halluc,
+        "model_recall_contextual_types": recall,
+        "model_recall_recent_dob": recall,
+        "latency_ms": {"p50": p50, "p95": p50 * 2},
+    }
+
+
+def test_pick_prefers_recall_then_no_hallucination_then_low_temperature() -> None:
+    from pii_airlock.tune import pick
+
+    fast_but_worse = _row(0.90, 500, 0.0)
+    best = _row(1.00, 2036, 0.0)
+    slightly_faster_but_hallucinates = _row(1.00, 1930, 0.4, halluc=1)
+    same_but_warmer = _row(1.00, 2000, 0.8)
+    rows = [fast_but_worse, slightly_faster_but_hallucinates, same_but_warmer, best]
+    assert pick(rows) is best
+    # A clearly faster setting with the same recall wins on latency.
+    much_faster = _row(0.995, 900, 0.8)
+    assert pick([*rows, much_faster]) is much_faster
+    # A setting with failed calls loses to one without, whatever its recall.
+    assert pick([_row(1.0, 100, 0.0, failures=3), fast_but_worse]) is fast_but_worse
+
+
+def test_config_defaults_match_the_committed_tuning_result() -> None:
+    import json as _json
+
+    root = Path(__file__).resolve().parent.parent
+    chosen = _json.loads((root / "results" / "tuning_dev.json").read_text(encoding="utf-8"))[
+        "chosen"
+    ]
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert chosen == {
+        "examples": settings.contextual_examples,
+        "thinking": settings.contextual_thinking,
+        "temperature": settings.contextual_temperature,
+    }

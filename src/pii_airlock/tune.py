@@ -114,10 +114,19 @@ async def run_setting(
 def pick(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """Choose by measured recall first, then latency.
 
-    Recall here is what only the model can supply: the contextual types plus the recent dates
-    of birth the rules leave alone. A run with failed calls is never chosen over one without.
-    Settings within one percentage point of the best recall count as tied on recall, and the
-    fastest of those wins.
+    1. Recall is what only the model can supply: the contextual types plus the recent dates
+       of birth the rules leave alone (the mean of the two). A setting with failed calls is
+       never chosen over one without.
+    2. Settings within one percentage point of the best recall are tied on recall.
+    3. Among those, settings that returned a value not present in the message are passed
+       over if any setting returned none (such a value keeps the request local by default).
+    4. Among those, settings whose median latency is within 10% of the fastest are tied on
+       latency: each setting is run once, so smaller gaps are noise.
+    5. The lowest temperature of what is left wins, because it is the most repeatable.
+
+    Steps 3 to 5 were added after the first full dev run, when the original rule (fastest of
+    the recall ties) picked temperature 0.4 over 0.0 on a 5% latency gap and one hallucinated
+    value. The rule was changed on dev data only.
     """
 
     def recall(row: dict[str, Any]) -> float:
@@ -125,10 +134,26 @@ def pick(rows: list[dict[str, Any]]) -> dict[str, Any]:
             (row["model_recall_contextual_types"] or 0) + (row["model_recall_recent_dob"] or 0)
         ) / 2
 
-    usable = [r for r in rows if r["failures"] == 0] or rows
-    best = max(recall(r) for r in usable)
-    tied = [r for r in usable if best - recall(r) <= 0.01]
-    return min(tied, key=lambda r: r["latency_ms"]["p50"] or float("inf"))
+    def p50(row: dict[str, Any]) -> float:
+        return row["latency_ms"]["p50"] or float("inf")
+
+    pool = [r for r in rows if r["failures"] == 0] or rows
+    best = max(recall(r) for r in pool)
+    pool = [r for r in pool if best - recall(r) <= 0.01]
+    pool = [r for r in pool if r["hallucinated_spans"] == 0] or pool
+    fastest = min(p50(r) for r in pool)
+    pool = [r for r in pool if p50(r) <= fastest * 1.10]
+    return min(pool, key=lambda r: (r["temperature"], p50(r)))
+
+
+def repick() -> None:
+    """Re-apply the selection rule to the saved runs, without calling the model again."""
+    out = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+    chosen = pick(out["settings"])
+    out["selection_rule"] = pick.__doc__
+    out["chosen"] = {k: chosen[k] for k in ("examples", "thinking", "temperature")}
+    OUT_PATH.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"chosen: {out['chosen']}")
 
 
 async def _ollama_version(base_url: str) -> str:
@@ -210,7 +235,13 @@ async def main_async(limit: int | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=None, help="only the first N dev messages")
+    parser.add_argument(
+        "--repick", action="store_true", help="re-apply the selection rule to saved runs"
+    )
     args = parser.parse_args()
+    if args.repick:
+        repick()
+        return
     asyncio.run(main_async(args.limit))
 
 

@@ -27,8 +27,11 @@ class Settings(BaseSettings):
     # detected. "model" is the model-only ablation arm.
     detectors: Literal["rules", "model", "rules+model"] = "rules+model"
     # Local-model detector settings, chosen on the dev split (results/tuning_dev.json).
-    contextual_thinking: bool = False
-    contextual_examples: Literal["turns", "inline"] = "turns"
+    # Thinking on had the best recall there (1.000 on contextual types, 0.944 on recent dates
+    # of birth) at about 2.0 s per message. For speed over recall, set CONTEXTUAL_THINKING=
+    # false and CONTEXTUAL_EXAMPLES=turns: about 0.55 s, recall 0.970 and 0.833.
+    contextual_thinking: bool = True
+    contextual_examples: Literal["turns", "inline"] = "inline"
     contextual_temperature: float = 0.0
     contextual_timeout_seconds: float = 60.0
     cloud_timeout_seconds: float = 60.0
