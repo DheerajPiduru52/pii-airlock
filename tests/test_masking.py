@@ -77,7 +77,7 @@ def test_dropped_tokens_are_reported(vault: Vault) -> None:
         lambda t: t.strip("<>"),
         lambda t: t.replace("_", " "),
         lambda t: t.replace("_", "-"),
-        lambda t: t.upper(),
+        lambda t: t.replace("CREDIT_CARD", "Credit_Card"),
     ],
 )
 def test_mangled_tokens_are_repaired_and_reported(vault: Vault, mangle) -> None:  # type: ignore[no-untyped-def]

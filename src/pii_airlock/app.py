@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .audit import AuditLog, load_or_create_key
 from .cloud import CloudClient, HttpCloudClient, MockCloud
 from .config import Settings, get_settings
+from .contextual import ContextualDetector
 from .gateway import ChatRequest, Gateway, GatewayError
 from .local import LocalModel
 from .policy import Policy, load_policy
@@ -43,6 +44,7 @@ def create_app(
     audit: AuditLog | None = None,
     policy: Policy | None = None,
     local: LocalModel | None = None,
+    contextual: ContextualDetector | None = None,
 ) -> FastAPI:
     """Build the app. Every dependency can be injected, which is how the tests run it."""
     settings = settings or get_settings()
@@ -55,6 +57,17 @@ def create_app(
             if settings.cloud_base_url
             else MockCloud()
         )
+    if contextual is None and settings.detectors != "rules":
+        # The detector gets its own, shorter timeout than the model that answers LOCAL_ONLY.
+        detector_model = local or LocalModel(
+            settings.local_base_url, settings.local_model, settings.contextual_timeout_seconds
+        )
+        contextual = ContextualDetector(
+            detector_model,
+            thinking=settings.contextual_thinking,
+            temperature=settings.contextual_temperature,
+            examples=settings.contextual_examples,
+        )
     local = local or LocalModel(
         settings.local_base_url, settings.local_model, settings.local_timeout_seconds
     )
@@ -65,6 +78,8 @@ def create_app(
         cloud=cloud,
         cloud_model=settings.cloud_model or "mock",
         local=local,
+        contextual=contextual,
+        use_rules=settings.detectors != "model",
     )
 
     app = FastAPI(title="PII Airlock", version="0.1.0", docs_url=None, redoc_url=None)
@@ -100,6 +115,8 @@ def create_app(
             "local_model": await local.status(),
             "cloud": cloud.name,
             "dates_policy": gateway.policy.dates,
+            "detectors": gateway.detectors,
+            "contextual": gateway.contextual.describe() if gateway.contextual else None,
         }
 
     @app.get("/audit/verify")
@@ -150,4 +167,9 @@ def serve() -> None:
             "Set CLOUD_BASE_URL, CLOUD_API_KEY and CLOUD_MODEL in .env to use a real provider."
         )
     print("NOTE: this API has no authentication. Keep it bound to a trusted interface.")
+    if settings.detectors != "rules+model":
+        print(
+            f"WARNING: DETECTORS={settings.detectors}. This is an evaluation mode. With "
+            '"rules" names, addresses, employers and medical conditions are NOT detected.'
+        )
     uvicorn.run("pii_airlock.app:create_app", factory=True, host=settings.host, port=settings.port)

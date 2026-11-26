@@ -25,6 +25,7 @@ airlock-data = "pii_airlock.dataset:main"
 airlock-demo = "pii_airlock.demo:main"
 airlock-holdout = "pii_airlock.format_holdout:main"
 airlock-serve = "pii_airlock.app:serve"
+airlock-tune = "pii_airlock.tune:main"
 
 [build-system]
 requires = ["hatchling"]

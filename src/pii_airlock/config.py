@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,6 +22,15 @@ class Settings(BaseSettings):
     audit_path: Path = Path("var/audit.jsonl")
     audit_hmac_key: str = ""
     policy_path: Path = Path("policy.yaml")
+    # Which detectors the gateway runs. "rules+model" is the real thing. "rules" exists for CI
+    # and the rules-only ablation (no GPU): names and other contextual values are then NOT
+    # detected. "model" is the model-only ablation arm.
+    detectors: Literal["rules", "model", "rules+model"] = "rules+model"
+    # Local-model detector settings, chosen on the dev split (results/tuning_dev.json).
+    contextual_thinking: bool = False
+    contextual_examples: Literal["turns", "inline"] = "turns"
+    contextual_temperature: float = 0.0
+    contextual_timeout_seconds: float = 60.0
     cloud_timeout_seconds: float = 60.0
     local_timeout_seconds: float = 120.0
     host: str = "127.0.0.1"

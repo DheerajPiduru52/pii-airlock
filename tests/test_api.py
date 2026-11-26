@@ -60,7 +60,7 @@ class Harness:
         self.audit = AuditLog(tmp_path / "audit.jsonl", b"test-key")
         self.vault = Vault(":memory:")
         self.app = create_app(
-            Settings(_env_file=None, cloud_model="test-model"),  # type: ignore[call-arg]
+            Settings(_env_file=None, cloud_model="test-model", detectors="rules"),  # type: ignore[call-arg]
             cloud=self.cloud,
             vault=self.vault,
             audit=self.audit,

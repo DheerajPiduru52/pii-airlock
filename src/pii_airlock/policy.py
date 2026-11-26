@@ -20,6 +20,9 @@ class Policy(BaseModel):
     local_only: frozenset[EntityType] = frozenset({EntityType.MEDICAL_CONDITION})
     mask: frozenset[EntityType] = frozenset(EntityType) - {EntityType.MEDICAL_CONDITION}
     max_entities_per_message: int = Field(default=25, ge=1)
+    # What to do when the local model names a value that cannot be found in the message
+    # (it altered or invented it). Such a value cannot be masked.
+    unlocated_values: Literal["local_only", "drop"] = "local_only"
 
     @model_validator(mode="after")
     def _every_type_has_exactly_one_rule(self) -> Policy:

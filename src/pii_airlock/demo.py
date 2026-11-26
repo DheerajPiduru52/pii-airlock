@@ -3,6 +3,7 @@
     uv run airlock-demo                      # three dev messages + rule scores on the dev split
     uv run airlock-demo "My SSN is 123-45-6789, call 415-555-0134"
     uv run airlock-demo api                  # the HTTP API end to end, against the mock cloud
+    uv run airlock-demo live                 # the same with the real local model, then with it down
 
 Scores printed here are for the DEV split only. They are for tuning, never for reporting.
 """
@@ -73,7 +74,7 @@ def api_demo() -> None:
         audit = AuditLog(Path(tmp) / "audit.jsonl", b"demo-key")
         cloud = MockCloud()
         app = create_app(
-            Settings(_env_file=None),  # type: ignore[call-arg]
+            Settings(_env_file=None, detectors="rules"),  # type: ignore[call-arg]
             cloud=cloud,
             vault=vault,
             audit=audit,
@@ -110,8 +111,76 @@ def api_demo() -> None:
         print(f"GET /health -> {client.get('/health').json()}")
 
 
+def live_demo() -> None:
+    """The full gateway with the real local model (Ollama) and the mock cloud."""
+    import json
+    import tempfile
+
+    from fastapi.testclient import TestClient
+
+    from .app import create_app
+    from .audit import AuditLog
+    from .cloud import MockCloud
+    from .config import get_settings
+    from .local import LocalModel
+    from .policy import load_policy
+
+    base = get_settings()
+    texts = [
+        "Explain subrogation to a new adjuster in plain language.",
+        "Grace Young of Harbor Freight needs her check reissued. SSN 536-90-4399.",
+        "My son Miles Young needs to go on the auto policy. He is 9/14/2016. POL-AB1234567.",
+        "Nadia Ferro from Quarry Lane Dental says her migraines got worse after the crash.",
+    ]
+
+    def run(title: str, settings, local: LocalModel | None = None) -> None:  # type: ignore[no-untyped-def]
+        print(f"== {title} ==")
+        with tempfile.TemporaryDirectory() as tmp, Vault(":memory:") as vault:
+            cloud = MockCloud()
+            app = create_app(
+                settings,
+                cloud=cloud,
+                vault=vault,
+                audit=AuditLog(Path(tmp) / "audit.jsonl", b"demo-key"),
+                policy=load_policy(),
+                local=local,
+            )
+            client = TestClient(app)
+            health = client.get("/health").json()
+            print(f"health: local model {health['local_model']}, detectors {health['detectors']}")
+            for text in texts:
+                before = len(cloud.received)
+                reply = client.post(
+                    "/v1/chat/completions", json={"messages": [{"role": "user", "content": text}]}
+                )
+                print(f"request   : {text}")
+                route = reply.headers.get("x-airlock-route")
+                print(f"status    : {reply.status_code}  route: {route}")
+                if len(cloud.received) > before:
+                    sent = json.loads(cloud.received[-1])["messages"][-1]["content"]
+                    print(f"cloud saw : {sent}")
+                else:
+                    print("cloud saw : nothing (the request did not leave the machine)")
+                body = reply.json()
+                ok = reply.status_code == 200
+                shown = body["choices"][0]["message"]["content"] if ok else body
+                print(f"reply     : {str(shown)[:200]}")
+                print()
+            local_ms = client.get("/stats").json()["latency_ms"].get("local_stages")
+            print(f"local-stage latency: {local_ms}")
+            print()
+
+    run("Local model up", base.model_copy(update={"detectors": "rules+model"}))
+    dead = LocalModel("http://127.0.0.1:9/v1", base.local_model, timeout=3.0)
+    settings = base.model_copy(update={"detectors": "rules+model"})
+    run("Local model DOWN (fail closed)", settings, dead)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = sys.argv[1:] if argv is None else argv
+    if args == ["live"]:
+        live_demo()
+        return
     if args == ["api"]:
         api_demo()
         return

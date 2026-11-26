@@ -29,3 +29,9 @@ mask:
 
 # A message with more sensitive values than this is kept local instead of masked.
 max_entities_per_message: 25
+
+# The local model sometimes returns a value that is not in the message word for word (it
+# altered or invented it), so the value cannot be located and masked.
+#   local_only  keep the whole request on the machine (default)
+#   drop        ignore that value and carry on
+unlocated_values: local_only

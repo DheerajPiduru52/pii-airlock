@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from .audit import AuditLog
 from .cloud import CloudClient, CloudError
+from .contextual import ContextualDetector, ContextualError
 from .detectors import detect
 from .egress import check_egress
 from .local import LocalModel, LocalModelError
@@ -187,19 +188,71 @@ class Gateway:
         cloud: CloudClient,
         cloud_model: str,
         local: LocalModel | None = None,
+        contextual: ContextualDetector | None = None,
+        use_rules: bool = True,
     ) -> None:
+        """`contextual` is the local-model detector. With it, the gateway runs rules plus
+        model (the normal mode). Without it, rules only: used by CI and the rules-only
+        ablation, where names and other contextual values are knowingly not detected.
+        `use_rules=False` gives the model-only ablation arm. The egress guard always runs
+        the rules, whatever these are set to."""
+        if contextual is None and not use_rules:
+            raise ValueError("at least one detector is required")
         self.policy = policy
         self.vault = vault
         self.audit = audit
         self.cloud = cloud
         self.cloud_model = cloud_model
         self.local = local
+        self.contextual = contextual
+        self.use_rules = use_rules
         self.stats = Stats()
 
-    # The contextual (local model) detector arrives in phase 4. Until then the gateway behaves
-    # as it must whenever that detector is unavailable: every date is masked.
-    def _contextual_detector_available(self) -> bool:
-        return False
+    @property
+    def detectors(self) -> str:
+        if self.contextual is None:
+            return "rules"
+        return "rules+model" if self.use_rules else "model"
+
+    async def _detect(
+        self, texts: list[str], record: dict[str, Any], latency: dict[str, float]
+    ) -> tuple[list[list[Span]], bool, bool, int]:
+        """Run the detectors on every message.
+
+        Returns (spans per message, model_ok, all_dates, unlocated). `model_ok` is False
+        when the local model was needed and failed on any message: the caller must then
+        fail closed. `unlocated` counts values the model named that are not in the text.
+        """
+        model_spans: list[list[Span]] = [[] for _ in texts]
+        model_ok = True
+        hallucinated = cached = 0
+        if self.contextual is not None:
+            t = time.perf_counter()
+            try:
+                # One message at a time: the local model serves one request at a time anyway.
+                for i, text in enumerate(texts):
+                    result = await self.contextual.detect(text)
+                    model_spans[i] = [s for s in result.spans if len(s.text) >= 2]
+                    hallucinated += result.hallucinated
+                    cached += result.cached
+            except ContextualError:
+                model_ok = False
+                model_spans = [[] for _ in texts]
+            latency["contextual"] = _ms(t)
+            record["contextual"] = {
+                "ok": model_ok,
+                "hallucinated_spans": hallucinated,
+                "cached_messages": cached,
+                **self.contextual.describe(),
+            }
+        # Without a working model nothing catches the dates the heuristic leaves alone, so
+        # every date is masked (fail closed).
+        all_dates = self.policy.mask_all_dates(self.contextual is not None and model_ok)
+        t = time.perf_counter()
+        rule_spans = [detect(text, all_dates=all_dates) if self.use_rules else [] for text in texts]
+        latency["detect"] = _ms(t)
+        found = [[*r, *m] for r, m in zip(rule_spans, model_spans, strict=True)]
+        return found, model_ok, all_dates, hallucinated
 
     async def _audit(self, record: dict[str, Any]) -> None:
         """Append an audit record off the event loop. Failure is turned into a refusal."""
@@ -228,18 +281,19 @@ class Gateway:
             record["conversation"] = conversation
             self._validate(request)
             params = clean_params(request.model_extra or {})
-            all_dates = self.policy.mask_all_dates(self._contextual_detector_available())
-            record["dates_mode"] = "all" if all_dates else "dob_heuristic"
+            record["detectors"] = self.detectors
 
             # 1. Detect, in every message of the conversation.
-            t = time.perf_counter()
             texts = [m.content for m in request.messages]
-            found = [detect(text, all_dates=all_dates) for text in texts]
-            values = {(s.type, s.text) for spans in found for s in spans}
+            found, model_ok, all_dates, unlocated = await self._detect(texts, record, latency)
+            record["dates_mode"] = "all" if all_dates else "dob_heuristic"
+            t = time.perf_counter()
+            raw_spans = [s for spans in found for s in spans]
+            values = {(s.type, s.text) for s in raw_spans}
             spans_per_message = [
                 propagate(text, spans, values) for text, spans in zip(texts, found, strict=True)
             ]
-            latency["detect"] = _ms(t)
+            latency["mask_prepare"] = _ms(t)
             all_spans = [s for spans in spans_per_message for s in spans]
             record["entities"] = _counts(all_spans)
             record["value_hmacs"] = sorted(
@@ -247,9 +301,14 @@ class Gateway:
                 key=lambda item: (item["type"], item["hmac"]),
             )
 
-            # 2. Route.
-            route = decide_route(all_spans, self.policy)
+            # 2. Route. Types are taken from the detections as made, before overlapping spans
+            #    are fused, so a medical condition inside a longer span still counts.
+            route = decide_route(found, self.policy, model_ok=model_ok, unlocated_values=unlocated)
             record["route"] = route.value
+            if not model_ok:
+                record["fail_closed"] = "local model unavailable or returned invalid output"
+            elif unlocated and self.policy.unlocated_values == "local_only":
+                record["fail_closed"] = "local model named a value that is not in the message"
 
             if route is Route.LOCAL_ONLY:
                 await self._audit({**record, "event": "decision"})
@@ -269,7 +328,12 @@ class Gateway:
 
         latency["total"] = _ms(started)
         latency["local_stages"] = round(
-            sum(v for k, v in latency.items() if k in ("detect", "mask", "guard", "unmask")), 3
+            sum(
+                v
+                for k, v in latency.items()
+                if k in ("contextual", "detect", "mask_prepare", "mask", "guard", "unmask")
+            ),
+            3,
         )
         record.update(event="result", outcome=outcome, latency_ms=latency)
         record.setdefault("route", "NONE")

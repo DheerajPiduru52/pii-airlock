@@ -35,7 +35,7 @@ class LocalModel:
                 response = await client.post(f"{self.base_url}/chat/completions", json=body)
                 response.raise_for_status()
                 data = response.json()
-        except (httpx.HTTPError, ValueError) as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
             raise LocalModelError(f"local model call failed: {type(exc).__name__}") from exc
         if not isinstance(data, dict) or not data.get("choices"):
             raise LocalModelError("local model reply has no choices")
