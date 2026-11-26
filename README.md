@@ -14,6 +14,14 @@ folder; it also opens straight from disk).
 
 ## How it works
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.svg">
+  <img alt="PII Airlock architecture: requests are detected, routed, masked into tokens and checked by an egress guard before anything reaches the cloud LLM; replies are unmasked on the way back, and every decision is written to a hash-chained audit log." src="docs/architecture-light.svg">
+</picture>
+
+<details>
+<summary>Diagram as text (Mermaid)</summary>
+
 ```mermaid
 flowchart TD
     staff["Staff app<br/>(OpenAI-compatible client)"] -->|POST /v1/chat/completions| detect
@@ -41,6 +49,8 @@ flowchart TD
     blocked -.->|result| audit
     unmask -.->|result| audit
 ```
+
+</details>
 
 For illustration: a request such as `Verify SSN 536-90-4399 for Grace Young` leaves the
 machine as `Verify SSN <SSN_7f3a9c> for <PERSON_02be41>` (token IDs are random). The reply
