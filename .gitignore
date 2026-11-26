@@ -48,3 +48,6 @@ PROMPT.md
 
 # Output of a partial evaluation run (airlock-eval --limit N); never a real result
 results/partial.json
+
+# Output of the check script's rules-only evaluation
+results/check_rules.json

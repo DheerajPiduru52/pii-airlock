@@ -1,6 +1,6 @@
 """Build the static scoreboard page from results/results.json.
 
-    uv run airlock-scoreboard        # writes docs/index.html
+    uv run airlock-scoreboard        # writes docs/index.html and refreshes the README tables
 
 The page is one self-contained HTML file: no scripts, no network requests, no build step. It
 opens straight from disk and is what GitHub Pages serves from the docs folder. Every number
@@ -35,7 +35,11 @@ def _half_up(value: float, digits: int) -> str:
 
 
 def pct(x: float | None, digits: int = 1) -> str:
-    return "n/a" if x is None else f"{_half_up(x * 100, digits)}%"
+    if x is None:
+        return "n/a"
+    # Multiply as a decimal: 0.6375 * 100 as a float is 63.7499..., which would round down.
+    step = Decimal(1).scaleb(-digits)
+    return f"{(Decimal(str(x)) * 100).quantize(step, rounding=ROUND_HALF_UP)}%"
 
 
 def num(x: float | None, digits: int = 3) -> str:
@@ -376,6 +380,259 @@ policy, so these numbers are optimistic. They are here for comparison only.</p>
 """
 
 
+# -- README blocks ---------------------------------------------------------------------------
+# The README holds no hand-typed numbers. Each block between <!-- BEGIN:name --> and
+# <!-- END:name --> is generated here from a results file, and a test fails if they differ.
+
+README_PATH = Path("README.md")
+TUNING_PATH = Path("results/tuning_dev.json")
+MISSES_PATH = Path("results/misses.md")
+MISSES_FILE_CAP = 20  # evaluate.MISSES_LIMIT
+
+
+def _md_table(head: list[str], rows: list[list[str]]) -> str:
+    lines = ["| " + " | ".join(head) + " |", "|" + "|".join(["---"] * len(head)) + "|"]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    return "\n".join(lines)
+
+
+def _both(arm: dict[str, Any], get) -> str:  # type: ignore[no-untyped-def]
+    return f"{get(arm['test_all'])} / {get(arm['test_unseen_templates'])}"
+
+
+def dataset_block(manifest: dict[str, Any]) -> str:
+    dev, test, unseen = (
+        manifest["dev"],
+        manifest["test"],
+        manifest["test_unseen_template_subset"],
+    )
+    t, tag = manifest["templates"], "dob_recent_no_birth_word"
+    rows = [
+        ["Messages", str(dev["messages"]), str(test["messages"]), str(unseen["messages"])],
+        ["With no sensitive value", str(dev["no_pii"]), str(test["no_pii"]), str(unseen["no_pii"])],
+        [
+            "With a recent date of birth and no birth word",
+            str(dev["tags"].get(tag, 0)),
+            str(test["tags"].get(tag, 0)),
+            str(unseen["tags"].get(tag, 0)),
+        ],
+    ]
+    for route in ("SAFE", "MASK", "LOCAL_ONLY"):
+        rows.append(
+            [
+                f"Expected route {route}",
+                str(dev["expected_routes"].get(route, 0)),
+                str(test["expected_routes"].get(route, 0)),
+                str(unseen["expected_routes"].get(route, 0)),
+            ]
+        )
+    table = _md_table(["", "Dev", "Test", "Test, unseen templates"], rows)
+    return (
+        f"{table}\n\n"
+        f"Seed `{manifest['seed']}`. Templates held out for test only: "
+        f"{len(t['pii_held_out'])} of {t['pii_total']} with sensitive values, "
+        f"{len(t['safe_held_out'])} of {t['safe_total']} without, and "
+        f"{len(t['recent_dob_held_out'])} of {t['recent_dob_total']} recent-date-of-birth "
+        f"templates. Format holdout: {manifest['format_holdout']['cases']} cases."
+    )
+
+
+def readme_blocks(
+    results: dict[str, Any],
+    tuning: dict[str, Any],
+    misses_text: str,
+    manifest: dict[str, Any],
+) -> dict[str, str]:
+    arms = results["arms"]
+    main = arms[MAIN_ARM]
+    data = results["dataset"]
+    a, u = main["test_all"], main["test_unseen_templates"]
+
+    rows = []
+    for name, arm in arms.items():
+        label = ARM_LABELS.get(name, name)
+        rows.append(
+            [
+                f"**{label}**" if name == MAIN_ARM else label,
+                _both(arm, lambda s: pct(s["leak"]["leak_rate"])),
+                _both(arm, lambda s: pct(s["leak"]["leak_rate_incl_partial"])),
+                _both(arm, lambda s: pct(s["leak_without_egress_guard"]["leak_rate"])),
+                _both(arm, lambda s: num(s["spans"]["micro"]["f1"])),
+                _both(arm, lambda s: pct(s["route"]["accuracy"])),
+                _both(arm, lambda s: pct(s["round_trip"]["fidelity"])),
+                _both(arm, lambda s: str(s["egress_blocked"])),
+                _both(arm, lambda s: seconds(s["local_stage_latency_ms"]["p50"])),
+                _both(arm, lambda s: seconds(s["local_stage_latency_ms"]["p95"])),
+            ]
+        )
+    ablation = _md_table(
+        [
+            "Arm",
+            "Leak rate",
+            "Leak incl. partial",
+            "Leak, guard off",
+            "Span F1",
+            "Route accuracy",
+            "Fidelity",
+            "Blocked by guard",
+            "Latency, median",
+            "Latency, p95",
+        ],  # fmt: skip
+        rows,
+    )
+    share = a["route"]["share"]
+    results_block = "\n".join(
+        [
+            f"Held-out test split: {data['test_messages']} synthetic messages. Each cell is "
+            f"**all test / unseen-template subset** ({data['test_unseen_template_messages']} "
+            "messages built only from templates the tuning split never uses).",
+            "",
+            ablation,
+            "",
+            f"For the real gateway ({ARM_LABELS[MAIN_ARM].lower()}):",
+            "",
+            f"- A whole true value reached the mock cloud in {a['leak']['messages_leaking']} of "
+            f"{a['messages']} messages ({pct(a['leak']['leak_rate'])}), and in "
+            f"{u['leak']['messages_leaking']} of {u['messages']} in the unseen-template subset "
+            f"({pct(u['leak']['leak_rate'])}).",
+            f"- {a['round_trip']['restored_exactly']} of {a['round_trip']['masked_replies']} "
+            "masked replies were restored exactly.",
+            f"- Routes: SAFE {pct(share['SAFE'])}, MASK {pct(share['MASK'])}, LOCAL_ONLY "
+            f"{pct(share['LOCAL_ONLY'])}.",
+            f"- Local-stage latency: median {seconds(a['local_stage_latency_ms']['p50'])}, p95 "
+            f"{seconds(a['local_stage_latency_ms']['p95'])}.",
+            f"- Model: `{results['model_tag']}`. Seed: `{results['seed']}`. Code and policy "
+            f"hash: `{results['source_sha256'][:12]}`.",
+        ]
+    )
+
+    type_rows = []
+    for etype, row in a["leak"]["by_type"].items():
+        other = u["leak"]["by_type"].get(etype, {})
+        sa = a["spans"]["by_type"].get(etype, {})
+        su = u["spans"]["by_type"].get(etype, {})
+        type_rows.append(
+            [
+                type_label(etype),
+                f"{row['messages_with_type']} / {other.get('messages_with_type', 0)}",
+                f"{pct(row['leak_rate'])} / {pct(other.get('leak_rate'))}",
+                f"{num(sa.get('precision'))} / {num(su.get('precision'))}",
+                f"{num(sa.get('recall'))} / {num(su.get('recall'))}",
+                f"{num(sa.get('f1'))} / {num(su.get('f1'))}",
+            ]
+        )
+    by_type = _md_table(
+        ["Entity type", "Messages", "Leak rate", "Precision", "Recall", "F1"], type_rows
+    )
+
+    names = list(arms)
+    cats = list(main["format_holdout"]["by_category"])
+    hold_rows = [
+        [
+            type_label(c),
+            str(main["format_holdout"]["by_category"][c]["cases"]),
+            *[pct(arms[n]["format_holdout"]["by_category"][c]["miss_rate"]) for n in names],
+        ]
+        for c in cats
+    ]
+    hold_rows.append(
+        [
+            "**All**",
+            f"**{main['format_holdout']['cases']}**",
+            *[f"**{pct(arms[n]['format_holdout']['miss_rate'])}**" for n in names],
+        ]
+    )
+    holdout = _md_table(["Category", "Cases", *[ARM_LABELS.get(n, n) for n in names]], hold_rows)
+
+    tune_rows = []
+    chosen = tuning["chosen"]
+    for row in tuning["settings"]:
+        picked = all(row[k] == chosen[k] for k in ("examples", "thinking", "temperature"))
+        cells = [
+            row["examples"],
+            "on" if row["thinking"] else "off",
+            str(row["temperature"]),
+            num(row["model_recall_contextual_types"]),
+            num(row["model_recall_recent_dob"]),
+            seconds(row["latency_ms"]["p50"]),
+            seconds(row["latency_ms"]["p95"]),
+            str(row["hallucinated_spans"]),
+        ]
+        tune_rows.append([f"**{c}**" for c in cells] if picked else cells)
+    tuning_block = _md_table(
+        [
+            "Examples",
+            "Thinking",
+            "Temperature",
+            "Recall, contextual types",
+            "Recall, recent dates of birth",
+            "Median",
+            "p95",
+            "Hallucinated values",
+        ],  # fmt: skip
+        tune_rows,
+    )
+
+    causes = [
+        line[3:].rsplit(" (", 1)
+        for line in misses_text.splitlines()
+        if line.startswith("## ") and line.rstrip().endswith(")")
+    ]
+    kinds = {"leak": 0, "partial leak": 0, "wrong route": 0, "not detected": 0}
+    for line in misses_text.splitlines():
+        if line.startswith("- **"):
+            kind = line.split("(", 1)[1].split(",", 1)[0]
+            kinds[kind] = kinds.get(kind, 0) + 1
+    total = sum(kinds.values())
+    # misses.md lists at most a fixed number of entries. Below that cap it is complete.
+    lead = (
+        f"The real gateway had {total} misses"
+        if total < MISSES_FILE_CAP
+        else f"The {total} worst misses of the real gateway"
+    )
+    misses = "\n".join(
+        [
+            f"{lead} on the {data['test_messages']} test messages: "
+            + ", ".join(
+                f"{n} {k}{'s' if n != 1 and not k.endswith('ed') else ''}"
+                for k, n in kinds.items()
+                if n
+            )
+            + ".",
+            "",
+            _md_table(["Cause", "Misses"], [[c, n.rstrip(")")] for c, n in causes]),
+        ]
+    )
+    return {
+        "results": results_block,
+        "by_type": by_type,
+        "holdout": holdout,
+        "tuning": tuning_block,
+        "misses": misses,
+        "dataset": dataset_block(manifest),
+    }
+
+
+def apply_blocks(text: str, blocks: dict[str, str]) -> str:
+    """Replace the text between each pair of BEGIN/END markers."""
+    for name, body in blocks.items():
+        begin, end = f"<!-- BEGIN:{name} -->", f"<!-- END:{name} -->"
+        if begin not in text or end not in text:
+            raise ValueError(f"README is missing the markers for block '{name}'")
+        head, rest = text.split(begin, 1)
+        _, tail = rest.split(end, 1)
+        text = f"{head}{begin}\n{body}\n{end}{tail}"
+    return text
+
+
+def load_blocks(root: Path = Path(".")) -> dict[str, str]:
+    results = json.loads((root / RESULTS_PATH).read_text(encoding="utf-8"))
+    tuning = json.loads((root / TUNING_PATH).read_text(encoding="utf-8"))
+    manifest = json.loads((root / "data" / "manifest.json").read_text(encoding="utf-8"))
+    misses = (root / MISSES_PATH).read_text(encoding="utf-8")
+    return readme_blocks(results, tuning, misses, manifest)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build docs/index.html from results.json.")
     parser.add_argument("--results", type=Path, default=RESULTS_PATH)
@@ -385,6 +642,10 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(build(results), encoding="utf-8", newline="\n")
     print(f"wrote {args.out.as_posix()} from {args.results.as_posix()}")
+    if README_PATH.exists() and args.results == RESULTS_PATH:
+        readme = README_PATH.read_text(encoding="utf-8")
+        README_PATH.write_text(apply_blocks(readme, load_blocks()), encoding="utf-8", newline="\n")
+        print(f"refreshed the generated blocks in {README_PATH.as_posix()}")
 
 
 if __name__ == "__main__":

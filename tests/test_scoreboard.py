@@ -84,3 +84,57 @@ def test_committed_page_is_exactly_what_the_committed_results_produce() -> None:
     assert PAGE.read_text(encoding="utf-8") == scoreboard.build(results)
     assert "Partial run" not in PAGE.read_text(encoding="utf-8")
     assert not re.search(r"<script|https?://", PAGE.read_text(encoding="utf-8"))
+
+
+README = ROOT / "README.md"
+
+
+@pytest.mark.skipif(not RESULTS.exists(), reason="full evaluation has not been run yet")
+def test_readme_tables_are_exactly_what_the_results_files_produce() -> None:
+    """No number in the README's result sections is typed by hand."""
+    text = README.read_text(encoding="utf-8")
+    assert scoreboard.apply_blocks(text, scoreboard.load_blocks(ROOT)) == text
+
+
+def test_readme_has_the_required_sections() -> None:
+    text = README.read_text(encoding="utf-8")
+    for heading in (
+        "## How it works",
+        "```mermaid",
+        "## Run it in under five minutes",
+        "## Results",
+        "## What the small model missed",
+        "## Limitations",
+    ):
+        assert heading in text, heading
+    assert "Non-streaming only" in text
+    assert "not a certified compliance product" in text
+    assert "synthetic data" in text.lower()
+
+
+def test_apply_blocks_needs_its_markers() -> None:
+    assert scoreboard.apply_blocks("a <!-- BEGIN:x -->old<!-- END:x --> b", {"x": "new"}) == (
+        "a <!-- BEGIN:x -->" + chr(10) + "new" + chr(10) + "<!-- END:x --> b"
+    )
+    with pytest.raises(ValueError):
+        scoreboard.apply_blocks("no markers", {"x": "new"})
+
+
+def test_percentages_round_half_up_without_float_error() -> None:
+    assert scoreboard.pct(0.6375) == "63.8%"
+    assert scoreboard.pct(0.0225) == "2.3%"
+    assert scoreboard.pct(1.0) == "100.0%"
+
+
+@pytest.mark.skipif(not RESULTS.exists(), reason="full evaluation has not been run yet")
+def test_misses_file_agrees_with_the_results_file() -> None:
+    """misses.md and results.json come from the same run: their leak counts must match."""
+    results = json.loads(RESULTS.read_text(encoding="utf-8"))
+    leak = results["arms"]["rules+model"]["test_all"]["leak"]
+    whole = sum(v["values_leaked"] for v in leak["by_type"].values())
+    part = sum(v["values_partly_leaked"] for v in leak["by_type"].values())
+    text = (ROOT / "results" / "misses.md").read_text(encoding="utf-8")
+    assert f"{whole} whole-value leaks, {part} partial leaks" in text
+    assert scoreboard.MISSES_FILE_CAP == ev.MISSES_LIMIT
+    if whole + part < ev.MISSES_LIMIT:
+        assert text.count("(leak,") == whole and text.count("(partial leak,") == part
