@@ -38,8 +38,11 @@ def small_results(tmp_path_factory: pytest.TempPathFactory) -> dict:  # type: ig
 def test_page_is_self_contained(small_results: dict) -> None:  # type: ignore[type-arg]
     page = scoreboard.build(small_results)
     assert page.startswith("<!doctype html>")
-    for banned in ("<script", "http://", "https://", "<link", "@import", "url("):
+    for banned in ("<script", "http://", "https://", "<link", "@import", "<img", "<iframe"):
         assert banned not in page, banned
+    # The only url() values are the three embedded font files.
+    urls = re.findall(r"url\(([^)]{0,30})", page)
+    assert len(urls) == 3 and all(u.startswith("data:font/woff2;base64,") for u in urls)
 
 
 def test_page_shows_the_numbers_in_the_results_file(small_results: dict) -> None:  # type: ignore[type-arg]
@@ -81,9 +84,24 @@ def test_formatting_helpers() -> None:
 @pytest.mark.skipif(not RESULTS.exists(), reason="full evaluation has not been run yet")
 def test_committed_page_is_exactly_what_the_committed_results_produce() -> None:
     results = json.loads(RESULTS.read_text(encoding="utf-8"))
-    assert PAGE.read_text(encoding="utf-8") == scoreboard.build(results)
+    misses = (ROOT / "results" / "misses.md").read_text(encoding="utf-8")
+    assert PAGE.read_text(encoding="utf-8") == scoreboard.build(results, misses)
     assert "Partial run" not in PAGE.read_text(encoding="utf-8")
     assert not re.search(r"<script|https?://", PAGE.read_text(encoding="utf-8"))
+
+
+@pytest.mark.skipif(not RESULTS.exists(), reason="full evaluation has not been run yet")
+def test_opening_sentence_and_miss_marks_come_from_the_results() -> None:
+    results = json.loads(RESULTS.read_text(encoding="utf-8"))
+    misses = (ROOT / "results" / "misses.md").read_text(encoding="utf-8")
+    page = scoreboard.build(results, misses)
+    leak = results["arms"]["rules+model"]["test_all"]["leak"]
+    n = leak["messages_leaking_incl_partial"]
+    assert f'<span class="bad">{n}</span> of 400 test messages' in page
+    worst = sum(leak["by_type"][t]["messages_leaking_incl_partial"] for t in ("SSN", "CREDIT_CARD"))
+    assert ("None was an SSN or a card number." in page) == (worst == 0)
+    # One mark per miss listed in misses.md.
+    assert page.count('class="unit ') == misses.count("- **test-")
 
 
 README = ROOT / "README.md"
@@ -138,3 +156,46 @@ def test_misses_file_agrees_with_the_results_file() -> None:
     assert scoreboard.MISSES_FILE_CAP == ev.MISSES_LIMIT
     if whole + part < ev.MISSES_LIMIT:
         assert text.count("(leak,") == whole and text.count("(partial leak,") == part
+
+
+def test_the_opening_sentence_changes_with_the_numbers(small_results: dict) -> None:  # type: ignore[type-arg]
+    """The headline is written from the data, so a worse result cannot keep a good headline."""
+    worse = json.loads(json.dumps(small_results))
+    worse["arms"]["rules+model"] = worse["arms"]["rules"]
+    leak = worse["arms"]["rules+model"]["test_all"]["leak"]
+    leak["by_type"].setdefault("SSN", {"messages_with_type": 1})[
+        "messages_leaking_incl_partial"
+    ] = 2
+    leak["messages_leaking_incl_partial"] = max(leak["messages_leaking_incl_partial"], 2)
+    page = scoreboard.build(worse)
+    assert "None was an SSN or a card number." not in page
+    assert "involved an SSN or a card number." in page
+    clean = json.loads(json.dumps(worse))
+    block = clean["arms"]["rules+model"]["test_all"]["leak"]
+    block["messages_leaking_incl_partial"] = 0
+    for row in block["by_type"].values():
+        row["messages_leaking_incl_partial"] = 0
+    assert "No sensitive value got out" in scoreboard.build(clean)
+
+
+def test_percentages_from_counts_are_not_rounded_twice() -> None:
+    assert scoreboard.pct_of(3, 17) == "17.6%"  # 0.1765 re-rounded would give 17.7%
+    assert scoreboard.pct_of(9, 400) == "2.3%"
+    assert scoreboard.pct_of(0, 0) == "n/a"
+
+
+def test_fonts_are_embedded_with_their_licences() -> None:
+    fonts = ROOT / "src" / "pii_airlock" / "assets" / "fonts"
+    for _family, name, _weight in scoreboard.FONTS:
+        assert (fonts / name).read_bytes()[:4] == b"wOF2"
+    assert len(list(fonts.glob("OFL-*.txt"))) == 3
+    assert scoreboard._font_faces().count("@font-face") == 3
+
+
+def test_page_has_landmarks_and_text_alternatives(small_results: dict) -> None:  # type: ignore[type-arg]
+    page = scoreboard.build(small_results)
+    for needed in ('<main id="main">', '<nav class="toc" aria-label="Contents">', 'class="skip"'):
+        assert needed in page
+    assert page.count("<h1>") == 1
+    # Every chart bar carries its numbers as text for screen readers.
+    assert page.count('class="stack" role="img" aria-label="') == page.count('class="stack"')

@@ -10,6 +10,7 @@ on it is read from results.json; nothing is typed in by hand.
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import json
 from decimal import ROUND_HALF_UP, Decimal
@@ -42,6 +43,14 @@ def pct(x: float | None, digits: int = 1) -> str:
     return f"{(Decimal(str(x)) * 100).quantize(step, rounding=ROUND_HALF_UP)}%"
 
 
+def pct_of(part: int, whole: int, digits: int = 1) -> str:
+    """A percentage straight from two counts, so 3 of 17 is 17.6%, not a re-rounded 17.7%."""
+    if not whole:
+        return "n/a"
+    step = Decimal(1).scaleb(-digits)
+    return f"{(Decimal(part) * 100 / Decimal(whole)).quantize(step, rounding=ROUND_HALF_UP)}%"
+
+
 def num(x: float | None, digits: int = 3) -> str:
     return "n/a" if x is None else f"{x:.{digits}f}"
 
@@ -69,81 +78,219 @@ def esc(value: Any) -> str:
     return html.escape(str(value))
 
 
-def _tile(label: str, both: tuple[str, str], hint: str) -> str:
-    return (
-        '<div class="tile"><div class="tile-label">'
-        f"{esc(label)}</div>"
-        f'<div class="tile-value">{esc(both[0])}</div>'
-        f'<div class="tile-sub">unseen templates: <b>{esc(both[1])}</b></div>'
-        f'<div class="tile-hint">{esc(hint)}</div></div>'
-    )
+FONT_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
+FONTS = (
+    # (family, file, weight range)
+    ("Newsreader", "newsreader-latin-var.woff2", "400 700"),
+    ("IBM Plex Sans", "ibm-plex-sans-latin-var.woff2", "400 600"),
+    ("IBM Plex Mono", "ibm-plex-mono-latin-400.woff2", "400"),
+)
 
 
-def _headline(arm: dict[str, Any]) -> str:
-    def both(get) -> tuple[str, str]:  # type: ignore[no-untyped-def]
-        return get(arm["test_all"]), get(arm["test_unseen_templates"])
+def _font_faces() -> str:
+    """The three typefaces, embedded so the page stays one file with no network requests.
 
-    tiles = [
-        _tile(
-            "Leak rate",
-            both(lambda s: pct(s["leak"]["leak_rate"])),
-            "messages where a whole true value reached the cloud",
-        ),
-        _tile(
-            "Leak rate incl. partial",
-            both(lambda s: pct(s["leak"]["leak_rate_incl_partial"])),
-            "also counts values that were only partly masked",
-        ),
-        _tile(
-            "Route accuracy",
-            both(lambda s: pct(s["route"]["accuracy"])),
-            "SAFE, MASK or LOCAL_ONLY as expected",
-        ),
-        _tile(
-            "Round-trip fidelity",
-            both(lambda s: pct(s["round_trip"]["fidelity"])),
-            "masked replies restored exactly (mock cloud)",
-        ),
-        _tile(
-            "Local latency, median",
-            both(lambda s: seconds(s["local_stage_latency_ms"]["p50"])),
-            "everything except the cloud call",
-        ),
-        _tile(
-            "Local latency, p95",
-            both(lambda s: seconds(s["local_stage_latency_ms"]["p95"])),
-            "everything except the cloud call",
-        ),
-    ]
-    return '<div class="tiles">' + "".join(tiles) + "</div>"
+    All are under the SIL Open Font License (see assets/fonts/LICENSES.md). If a file is
+    missing the page falls back to fonts already on the reader's machine.
+    """
+    faces = []
+    for family, name, weight in FONTS:
+        path = FONT_DIR / name
+        if not path.exists():
+            continue
+        data = base64.b64encode(path.read_bytes()).decode("ascii")
+        faces.append(
+            f"@font-face{{font-family:'{family}';font-style:normal;font-weight:{weight};"
+            f"font-display:swap;src:url(data:font/woff2;base64,{data}) format('woff2')}}"
+        )
+    return "".join(faces)
 
 
-def _table(head: list[str], rows: list[list[str]], first_left: int = 1) -> str:
+def _table(head: list[str], rows: list[list[str]], first_left: int = 1, caption: str = "") -> str:
     def cell(tag: str, i: int, value: str) -> str:
         cls = "" if i < first_left else ' class="n"'
-        return f"<{tag}{cls}>{value}</{tag}>"
+        scope = ' scope="col"' if tag == "th" else ""
+        return f"<{tag}{cls}{scope}>{value}</{tag}>"
 
+    cap = f"<caption>{esc(caption)}</caption>" if caption else ""
     thead = "<tr>" + "".join(cell("th", i, esc(h)) for i, h in enumerate(head)) + "</tr>"
     body = "".join(
         "<tr>" + "".join(cell("td", i, v) for i, v in enumerate(row)) + "</tr>" for row in rows
     )
-    return f'<div class="scroll"><table><thead>{thead}</thead><tbody>{body}</tbody></table></div>'
+    return (
+        f'<div class="scroll" tabindex="0" role="region" aria-label="{esc(caption or "Table")}">'
+        f"<table>{cap}<thead>{thead}</thead><tbody>{body}</tbody></table></div>"
+    )
+
+
+def _bar(token: str) -> str:
+    """A redaction bar: a value the cloud never sees, shown as the token that replaces it."""
+    return f'<span class="rb">{esc(token)}</span>'
+
+
+def _exhibit(share: dict[str, Any]) -> str:
+    """One message per route, as typed and as the cloud receives it.
+
+    These three messages and their outcomes are taken from the project's live demo
+    (`airlock-demo live`). They illustrate the routes; they are not evaluation data.
+    """
+
+    def hl(text: str) -> str:
+        return f"<mark>{esc(text)}</mark>"
+
+    rows = [
+        (
+            "SAFE",
+            "Nothing sensitive",
+            "Sent as written.",
+            "Explain subrogation to a new adjuster in plain language.",
+            "Explain subrogation to a new adjuster in plain language.",
+        ),
+        (
+            "MASK",
+            "Values found",
+            "Swapped for tokens before sending, put back in the reply.",
+            f"{hl('Grace Young')} of {hl('Harbor Freight')} needs her check reissued. "
+            f"SSN {hl('536-90-4399')}.",
+            f"{_bar('<PERSON_56bcdd>')} of {_bar('<EMPLOYER_206660>')} needs her check "
+            f"reissued. SSN {_bar('<SSN_db2816>')}.",
+        ),
+        (
+            "LOCAL_ONLY",
+            "Too sensitive to send",
+            "A medical condition. The local model answers; nothing leaves the machine.",
+            f"{hl('Nadia Ferro')} from {hl('Quarry Lane Dental')} says her "
+            f"{hl('migraines')} got worse after the crash.",
+            '<span class="rb rb-full">not sent</span>',
+        ),
+    ]
+    out = [
+        '<div class="exhibit" role="table" aria-label="What happens to a message">',
+        '<div class="ex-head" role="row"><span role="columnheader">Route</span>'
+        '<span role="columnheader">As staff typed it</span>'
+        '<span role="columnheader">What the cloud receives</span></div>',
+    ]
+    for route, title, note, typed, sent in rows:
+        out.append(
+            '<div class="ex-row" role="row">'
+            f'<div class="ex-route" role="cell"><b>{esc(title)}</b>'
+            f'<span class="route-name">{esc(route)}</span>'
+            f'<span class="ex-share">{pct(share[route])} of test messages</span>'
+            f"<span>{esc(note)}</span></div>"
+            f'<p class="ex-typed" role="cell">{typed}</p>'
+            f'<p class="ex-sent" role="cell">{sent}</p>'
+            "</div>"
+        )
+    out.append("</div>")
+    return "".join(out)
+
+
+def _findings(arm: dict[str, Any], data: dict[str, Any]) -> str:
+    a, u = arm["test_all"], arm["test_unseen_templates"]
+
+    def row(label: str, get, meaning: str) -> list[str]:  # type: ignore[no-untyped-def]
+        return [f"<b>{esc(label)}</b>", get(a), get(u), esc(meaning)]
+
+    rows = [
+        row(
+            "Leak rate",
+            lambda s: (
+                f"<b>{pct(s['leak']['leak_rate'])}</b> "
+                f"<small>{s['leak']['messages_leaking']} of {s['messages']}</small>"
+            ),
+            "Messages where a whole true value reached the cloud.",
+        ),
+        row(
+            "Leak rate, including partial",
+            lambda s: f"<b>{pct(s['leak']['leak_rate_incl_partial'])}</b>",
+            "Also counts a value that was only partly masked.",
+        ),
+        row(
+            "Route accuracy",
+            lambda s: f"<b>{pct(s['route']['accuracy'])}</b>",
+            "Sent, masked or kept local, as it should have been.",
+        ),
+        row(
+            "Round-trip fidelity",
+            lambda s: (
+                f"<b>{pct(s['round_trip']['fidelity'])}</b> "
+                f"<small>{s['round_trip']['restored_exactly']} of "
+                f"{s['round_trip']['masked_replies']}</small>"
+            ),
+            "Masked replies restored exactly, against a mock cloud.",
+        ),
+        row(
+            "Added latency, median",
+            lambda s: f"<b>{seconds(s['local_stage_latency_ms']['p50'])}</b>",
+            "Everything except the cloud call. Almost all of it is the local model.",
+        ),
+        row(
+            "Added latency, 95th percentile",
+            lambda s: f"<b>{seconds(s['local_stage_latency_ms']['p95'])}</b>",
+            "Long messages take longest.",
+        ),
+    ]
+    head = [
+        "Measure",
+        f"All {data['test_messages']} test messages",
+        f"{data['test_unseen_template_messages']} from unseen templates",
+        "What it means",
+    ]
+    return _table(head, rows, caption="The real gateway on the held-out test split")
+
+
+def _stack(s: dict[str, Any]) -> str:
+    """One bar for a set of messages: leaked, blocked by the guard, and the rest."""
+    n = s["messages"]
+    leaked = s["leak"]["messages_leaking_incl_partial"]
+    blocked = s["egress_blocked"]
+    held = n - leaked - blocked
+    parts = []
+    for cls, count in (("leak", leaked), ("blocked", blocked), ("held", held)):
+        if count:
+            parts.append(f'<span class="seg {cls}" style="flex:{count} 0 0"></span>')
+    text = f"{leaked} leaked, {blocked} blocked, {held} of {n} with nothing let through"
+    return (
+        f'<div class="stack" role="img" aria-label="{esc(text)}">{"".join(parts)}</div>'
+        f'<div class="stack-n"><b class="{"bad" if leaked else ""}">{leaked}</b> leaked'
+        f"{f' · {blocked} blocked' if blocked else ''}</div>"
+    )
+
+
+def _chart(arms: dict[str, Any], data: dict[str, Any]) -> str:
+    rows = []
+    for name, arm in arms.items():
+        label = ARM_LABELS.get(name, name)
+        cls = "arm main" if name == MAIN_ARM else "arm"
+        rows.append(
+            f'<div class="{cls}"><div class="arm-name">{esc(label)}</div>'
+            f'<div class="arm-set">all {data["test_messages"]}</div>{_stack(arm["test_all"])}'
+            f'<div class="arm-set">unseen {data["test_unseen_template_messages"]}</div>'
+            f"{_stack(arm['test_unseen_templates'])}</div>"
+        )
+    legend = (
+        '<ul class="legend">'
+        '<li><span class="key held"></span>nothing let through</li>'
+        '<li><span class="key leak"></span>a value reached the cloud, whole or in part</li>'
+        '<li><span class="key blocked"></span>blocked by the egress guard: nothing sent, '
+        "but nothing answered</li></ul>"
+    )
+    return f'<div class="chart">{"".join(rows)}</div>{legend}'
 
 
 def _ablation(arms: dict[str, Any]) -> str:
     head = [
-        "Arm", "Set", "Leak", "Leak incl. partial", "Leak with guard off", "Span F1",
-        "Values masked", "Route accuracy", "Fidelity", "Blocked by guard", "Median", "p95",
+        "Arm", "Set", "Leak", "Incl. partial", "Guard off", "Span F1", "Values masked",
+        "Route accuracy", "Fidelity", "Blocked", "Median", "p95",
     ]  # fmt: skip
     rows = []
     for name, arm in arms.items():
         for key, label in VIEWS:
             s = arm[key]
-            strong = name == MAIN_ARM
             title = esc(ARM_LABELS.get(name, name))
             rows.append(
                 [
-                    f"<b>{title}</b>" if strong else title,
+                    f"<b>{title}</b>" if name == MAIN_ARM else title,
                     esc(label),
                     pct(s["leak"]["leak_rate"]),
                     pct(s["leak"]["leak_rate_incl_partial"]),
@@ -157,14 +304,13 @@ def _ablation(arms: dict[str, Any]) -> str:
                     seconds(s["local_stage_latency_ms"]["p95"]),
                 ]
             )
-    return _table(head, rows, first_left=2)
+    return _table(head, rows, first_left=2, caption="Every arm, every measure")
 
 
 def _by_type(arm: dict[str, Any]) -> str:
     head = [
-        "Entity type", "Messages (all / unseen)", "Leak, all", "Leak, unseen",
-        "Incl. partial, all", "Incl. partial, unseen", "F1, all", "F1, unseen",
-        "Masked, all", "Masked, unseen",
+        "Type of value", "Messages", "Leaked, all test", "Leaked, unseen templates",
+        "Strict F1, all", "Strict F1, unseen", "Masked, all", "Masked, unseen",
     ]  # fmt: skip
     a, u = arm["test_all"], arm["test_unseen_templates"]
     rows = []
@@ -172,63 +318,84 @@ def _by_type(arm: dict[str, Any]) -> str:
         other = u["leak"]["by_type"].get(etype, {})
         sa = a["spans"]["by_type"].get(etype, {})
         su = u["spans"]["by_type"].get(etype, {})
+
+        def leaked(r: dict[str, Any]) -> str:
+            n = r.get("messages_leaking_incl_partial", 0)
+            cls = ' class="bad"' if n else ""
+            return f"<b{cls}>{n}</b> <small>of {r.get('messages_with_type', 0)}</small>"
+
         rows.append(
             [
                 esc(type_label(etype)),
-                f"{row['messages_with_type']} / {other.get('messages_with_type', 0)}",
-                pct(row["leak_rate"]),
-                pct(other.get("leak_rate")),
-                pct(row["leak_rate_incl_partial"]),
-                pct(other.get("leak_rate_incl_partial")),
+                f"{row['messages_with_type']}",
+                leaked(row),
+                leaked(other),
                 num(sa.get("f1")),
                 num(su.get("f1")),
                 pct(sa.get("coverage")),
                 pct(su.get("coverage")),
             ]
         )
-    return _table(head, rows)
+    return _table(head, rows, caption="The real gateway, by type of value")
+
+
+def _misses(misses_text: str) -> str:
+    """One mark per miss, grouped by cause, read from results/misses.md."""
+    groups: list[tuple[str, list[str]]] = []
+    for line in misses_text.splitlines():
+        if line.startswith("## ") and line.rstrip().endswith(")"):
+            groups.append((line[3:].rsplit(" (", 1)[0], []))
+        elif line.startswith("- **") and groups:
+            groups[-1][1].append(line.split("(", 1)[1].split(",", 1)[0])
+    if not groups:
+        return ""
+    rows = []
+    for cause, kinds in groups:
+        marks = "".join(
+            f'<span class="unit {"leak" if "leak" in k else "blocked"}"></span>' for k in kinds
+        )
+        leaks = sum(1 for k in kinds if "leak" in k)
+        what = f"{leaks} leaked" if leaks else f"{len(kinds)} routed wrongly, nothing leaked"
+        rows.append(
+            f'<li><span class="units" role="img" aria-label="{len(kinds)} messages">{marks}'
+            f"</span><span><b>{esc(cause)}</b><small>{esc(what)}</small></span></li>"
+        )
+    return f'<ul class="causes">{"".join(rows)}</ul>'
 
 
 def _holdout(arms: dict[str, Any]) -> str:
     names = list(arms)
-    categories = list(arms[names[0]]["format_holdout"]["by_category"])
+    first = arms[names[0]]["format_holdout"]
     head = ["Category", "Cases", *[ARM_LABELS.get(n, n) for n in names]]
+
+    def cell(row: dict[str, Any], bold: bool = False) -> str:
+        # The tint deepens with the miss rate, so the weak spots show without reading numbers.
+        tint = round(min(row["missed"] / row["cases"], 1.0) * 55) if row["cases"] else 0
+        shown = pct_of(row["missed"], row["cases"])
+        text = f"<b>{shown}</b>" if bold else shown
+        return f'<span class="heat" style="--t:{tint}%">{text}</span>'
+
     rows = []
-    for c in categories:
-        cases = arms[names[0]]["format_holdout"]["by_category"][c]["cases"]
+    for c in first["by_category"]:
         rows.append(
             [
                 esc(type_label(c)),
-                esc(cases),
-                *[pct(arms[n]["format_holdout"]["by_category"][c]["miss_rate"]) for n in names],
+                esc(first["by_category"][c]["cases"]),
+                *[cell(arms[n]["format_holdout"]["by_category"][c]) for n in names],
             ]
         )
-    total = arms[names[0]]["format_holdout"]["cases"]
     rows.append(
         [
             "<b>All</b>",
-            f"<b>{total}</b>",
-            *[f"<b>{pct(arms[n]['format_holdout']['miss_rate'])}</b>" for n in names],
+            f"<b>{first['cases']}</b>",
+            *[cell(arms[n]["format_holdout"], bold=True) for n in names],
         ]
     )
-    return _table(head, rows)
-
-
-def _routes(arm: dict[str, Any]) -> str:
-    head = ["Set", "SAFE", "MASK", "LOCAL_ONLY", "Outcomes"]
-    rows = []
-    for key, label in VIEWS:
-        s = arm[key]
-        outcomes = ", ".join(f"{esc(k)} {v}" for k, v in s["outcomes"].items())
-        share = s["route"]["share"]
-        rows.append(
-            [esc(label), pct(share["SAFE"]), pct(share["MASK"]), pct(share["LOCAL_ONLY"]), outcomes]
-        )
-    return _table(head, rows)
+    return _table(head, rows, caption="Format holdout: share of cases missed")
 
 
 def _dev(arms: dict[str, Any]) -> str:
-    head = ["Arm", "Leak", "Leak incl. partial", "Span F1", "Values masked", "Route accuracy"]
+    head = ["Arm", "Leak", "Incl. partial", "Span F1", "Values masked", "Route accuracy"]
     rows = []
     for name, arm in arms.items():
         s = arm["dev_tuning_split"]
@@ -242,69 +409,211 @@ def _dev(arms: dict[str, Any]) -> str:
                 pct(s["route"]["accuracy"]),
             ]
         )
-    return _table(head, rows)
+    return _table(head, rows, caption="Tuning split, for comparison only")
 
 
 CSS = """
-:root{--bg:#fbfbf9;--fg:#1c1d1f;--muted:#5f6368;--line:#dfe1e5;--card:#ffffff;--accent:#0b5cad;
---warn:#8a4b00;--warnbg:#fff4e0}
-@media (prefers-color-scheme:dark){:root{--bg:#131416;--fg:#e8e9eb;--muted:#a0a4ab;
---line:#2c2f34;--card:#1b1d20;--accent:#7db7f5;--warn:#f2c078;--warnbg:#2b2416}}
+:root{color-scheme:light;--paper:#f6f3ec;--paper-2:#ece7da;--ink:#16140f;--ink-2:#57524a;
+--rule:#cdc5b3;--bar:#121110;--leak:#b92d1a;--mark:#f3dc86;
+--serif:'Newsreader','Iowan Old Style','Palatino Linotype',Georgia,serif;
+--sans:'IBM Plex Sans','Segoe UI',system-ui,-apple-system,sans-serif;
+--mono:'IBM Plex Mono',ui-monospace,Consolas,Menlo,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);
-font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-main{max-width:1080px;margin:0 auto;padding:40px 20px 72px}
-h1{font-size:2rem;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
-h2{font-size:1.2rem;margin:44px 0 6px}
-p{margin:8px 0}
-.lede{font-size:1.08rem;color:var(--muted);max-width:68ch}
-.note{color:var(--muted);font-size:.92rem;max-width:80ch}
-.banner{background:var(--warnbg);color:var(--warn);border:1px solid var(--line);
-border-radius:8px;padding:10px 14px;margin:20px 0;font-size:.95rem}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;
-margin:18px 0 6px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.tile-label{font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-.tile-value{font-size:2rem;font-weight:650;line-height:1.2;margin-top:2px;
-font-variant-numeric:tabular-nums}
-.tile-sub{font-size:.92rem;margin-top:2px;font-variant-numeric:tabular-nums}
-.tile-hint{font-size:.8rem;color:var(--muted);margin-top:6px}
-.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);
-margin:10px 0}
-table{border-collapse:collapse;width:100%;font-size:.92rem}
-th,td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
-th{font-weight:600;color:var(--muted);font-size:.82rem}
+html{scroll-behavior:smooth;scrollbar-color:var(--ink-2) var(--paper-2)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.6 var(--serif);
+font-optical-sizing:auto;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--bar);color:var(--paper)}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:1px}
+.skip{position:absolute;left:-999px;top:0;background:var(--bar);color:var(--paper);
+padding:8px 14px;font:600 .875rem var(--sans)}
+.skip:focus{left:12px;top:12px;z-index:5}
+.mast{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;
+padding:18px clamp(20px,5vw,56px);border-bottom:1px solid var(--ink);
+font:400 .8125rem/1.3 var(--sans)}
+.brand{display:flex;align-items:center;gap:10px;font:600 1.0625rem/1 var(--serif);
+letter-spacing:-.01em;text-decoration:none}
+.brand i{display:block;width:34px;height:13px;background:var(--bar)}
+.mast-meta{color:var(--ink-2)}
+.page{display:grid;grid-template-columns:minmax(0,1fr);gap:0 56px;max-width:1240px;
+margin:0 auto;padding:0 clamp(20px,5vw,56px) 96px}
+nav.toc{font:400 .875rem/1.35 var(--sans);padding:22px 0 0}
+nav.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 20px}
+nav.toc a{text-decoration:none;color:var(--ink-2)}
+nav.toc a:hover{color:var(--ink);text-decoration:underline}
+@media (min-width:1080px){.page{grid-template-columns:168px minmax(0,1fr)}
+nav.toc{position:sticky;top:0;align-self:start;padding-top:64px;max-height:100vh;overflow:auto}
+nav.toc ol{display:block}nav.toc li{padding:5px 0;border-top:1px solid var(--rule)}
+nav.toc li:last-child{border-bottom:1px solid var(--rule)}}
+main{min-width:0}
+h1{font:500 clamp(2.1rem,4.4vw,3.5rem)/1.06 var(--serif);letter-spacing:-.022em;
+margin:56px 0 0;max-width:21ch;text-wrap:balance}
+h1 .bad{color:var(--leak)}
+.lede{font-size:1.25rem;line-height:1.5;max-width:60ch;margin:22px 0 0;text-wrap:pretty}
+.caveat{max-width:66ch;margin:22px 0 0;padding:12px 16px;border:1px solid var(--ink);
+font:400 .9375rem/1.5 var(--sans)}
+h2{font:600 1.6rem/1.2 var(--serif);letter-spacing:-.012em;margin:84px 0 0;max-width:28ch;
+text-wrap:balance;scroll-margin-top:24px}
+h2+p{margin-top:12px}
+p{margin:14px 0 0;max-width:68ch;text-wrap:pretty}
+p.note{font:400 .9375rem/1.55 var(--sans);color:var(--ink-2);max-width:74ch}
+small{font:400 .8125rem var(--sans);color:var(--ink-2)}
+b{font-weight:600}
+.bad{color:var(--leak)}
+mark{background:linear-gradient(transparent 58%,var(--mark) 58%);color:inherit;padding:0 1px}
+.rb{display:inline-block;background:var(--bar);color:var(--paper);
+font:400 .76em/1.35 var(--mono);padding:.18em .5em;white-space:nowrap;vertical-align:.06em;
+animation:redact .95s cubic-bezier(.16,1,.3,1) both}
+.rb-full{display:block;text-align:center;letter-spacing:.14em;text-transform:uppercase;
+padding:.55em .5em}
+.ex-row:nth-child(3) .rb:nth-of-type(2){animation-delay:.14s}
+.ex-row:nth-child(3) .rb:nth-of-type(3){animation-delay:.28s}
+.ex-row:nth-child(4) .rb{animation-delay:.5s}
+@keyframes redact{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media (prefers-reduced-motion:reduce){.rb{animation:none}html{scroll-behavior:auto}}
+.exhibit{margin:40px 0 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink)}
+.ex-head,.ex-row{display:grid;grid-template-columns:minmax(150px,.72fr) 1fr 1fr;gap:0 28px}
+.ex-head{font:600 .75rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;
+color:var(--ink-2);padding:10px 0;border-bottom:1px solid var(--rule)}
+.ex-row{padding:20px 0;border-bottom:1px solid var(--rule);align-items:start}
+.ex-row:last-child{border-bottom:0}
+.ex-row p{margin:0;max-width:none;font-size:1.0625rem;line-height:1.75}
+.ex-route{display:grid;gap:3px;font:400 .8125rem/1.45 var(--sans);color:var(--ink-2)}
+.ex-route b{font:600 1.0625rem/1.25 var(--serif);color:var(--ink)}
+.route-name{font:400 .75rem var(--mono);color:var(--ink)}
+.ex-share{color:var(--ink)}
+@media (max-width:760px){.ex-head{display:none}.ex-row{grid-template-columns:1fr;gap:10px 0}
+.ex-typed::before,.ex-sent::before{display:block;font:600 .6875rem/1.6 var(--sans);
+letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.ex-typed::before{content:"As staff typed it"}
+.ex-sent::before{content:"What the cloud receives"}}
+figcaption,.cap{font:400 .8125rem/1.5 var(--sans);color:var(--ink-2);margin-top:10px;
+max-width:74ch}
+.scroll{overflow-x:auto;margin:22px 0 0;border-top:2px solid var(--ink);
+border-bottom:1px solid var(--ink);scrollbar-width:thin;
+scrollbar-color:var(--ink-2) var(--paper-2)}
+table{border-collapse:collapse;width:100%;font:400 .875rem/1.4 var(--sans);
+font-variant-numeric:tabular-nums lining-nums}
+caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+th,td{padding:9px 14px 9px 0;text-align:left;vertical-align:baseline;white-space:nowrap;
+border-bottom:1px solid var(--rule)}
+th{font-weight:600;font-size:.75rem;letter-spacing:.04em;text-transform:uppercase;
+color:var(--ink-2);vertical-align:bottom;white-space:normal}
 tbody tr:last-child td{border-bottom:0}
-.n{text-align:right;font-variant-numeric:tabular-nums}
-code{font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
-ul{padding-left:20px;margin:8px 0}
-li{margin:4px 0;max-width:86ch}
-dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;font-size:.92rem;margin:10px 0}
-dt{color:var(--muted)}
-dd{margin:0;overflow-wrap:anywhere}
-a{color:var(--accent)}
+tbody tr:hover td{background:var(--paper-2)}
+th:last-child,td:last-child{padding-right:0}
+.n{text-align:right}
+td b{font-weight:600}
+.findings td:nth-child(2) b,.findings td:nth-child(3) b{font:600 1.375rem/1 var(--serif)}
+.findings td:last-child{white-space:normal;min-width:22ch;color:var(--ink-2)}
+.findings td small{margin-left:4px}
+.findings th:last-child,.findings td:last-child{text-align:left;padding-left:26px}
+.heat{display:block;margin:-9px -14px -9px 0;padding:9px 14px 9px 0;
+background:color-mix(in srgb,var(--leak) var(--t),transparent)}
+td:last-child .heat{margin-right:0;padding-right:10px}
+.chart{margin:28px 0 0;border-top:2px solid var(--ink)}
+.arm{display:grid;grid-template-columns:150px 78px minmax(0,1fr) 150px;gap:6px 14px;
+align-items:center;padding:14px 0;border-bottom:1px solid var(--rule);
+font:400 .8125rem/1.3 var(--sans)}
+.arm-name{grid-row:span 2;font:500 1.0625rem/1.2 var(--serif);align-self:start;padding-top:1px}
+.arm.main .arm-name{font-weight:700}
+.arm-set{color:var(--ink-2)}
+.stack{display:flex;height:22px;background:var(--paper-2)}
+.arm.main .stack{height:30px}
+.seg.held,.key.held,.unit.held{background:var(--bar)}
+.seg.leak,.key.leak,.unit.leak{background:var(--leak)}
+.seg.blocked,.key.blocked,.unit.blocked{
+background:repeating-linear-gradient(135deg,var(--ink-2) 0 1.5px,
+var(--paper-2) 1.5px 5px);box-shadow:inset 0 0 0 1px var(--ink-2)}
+.seg+.seg{margin-left:2px}
+.stack-n{color:var(--ink-2);font-variant-numeric:tabular-nums}
+.stack-n b{color:var(--ink)}.stack-n b.bad{color:var(--leak)}
+@media (max-width:760px){.arm{grid-template-columns:70px minmax(0,1fr)}
+.arm-name{grid-column:1/-1;grid-row:auto}.stack-n{grid-column:2}}
+.legend{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 26px;
+font:400 .8125rem/1.4 var(--sans);color:var(--ink-2)}
+.legend li{display:flex;align-items:center;gap:8px}
+.key{display:inline-block;width:22px;height:12px;flex:none}
+.causes{list-style:none;margin:26px 0 0;padding:0;border-top:2px solid var(--ink);max-width:760px}
+.causes li{display:grid;grid-template-columns:132px 1fr;gap:18px;align-items:center;
+padding:12px 0;border-bottom:1px solid var(--rule)}
+.causes b{display:block;font:500 1.0625rem/1.3 var(--serif)}
+.units{display:flex;flex-wrap:wrap;gap:4px}
+.unit{width:16px;height:16px;display:block}
+ul.plain{padding-left:1.1em;margin:14px 0 0;max-width:72ch}
+ul.plain li{margin:7px 0;font:400 .9375rem/1.55 var(--sans);color:var(--ink-2)}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 22px;margin:22px 0 0;
+padding:16px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);
+font:400 .875rem/1.45 var(--sans)}
+dt{color:var(--ink-2)}
+dd{margin:0;overflow-wrap:anywhere;font:400 .8125rem/1.55 var(--mono)}
+footer{margin:72px 0 0;padding-top:16px;border-top:1px solid var(--ink);
+font:400 .8125rem/1.5 var(--sans);color:var(--ink-2)}
+@media print{nav.toc,.skip{display:none}.rb{animation:none}body{background:#fff}}
 """
 
 
-def build(results: dict[str, Any]) -> str:
+def _opening(arm: dict[str, Any]) -> tuple[str, str]:
+    """The page title and first paragraph, written from the numbers."""
+    a = arm["test_all"]
+    leak = a["leak"]
+    n = leak["messages_leaking_incl_partial"]
+    worst = sum(
+        leak["by_type"].get(t, {}).get("messages_leaking_incl_partial", 0)
+        for t in ("SSN", "CREDIT_CARD")
+    )
+    types = [
+        type_label(t).lower() if t not in ("SSN",) else type_label(t)
+        for t, row in leak["by_type"].items()
+        if row["messages_leaking_incl_partial"]
+    ]
+    if n == 0:
+        title = f"No sensitive value got out in {a['messages']} test messages."
+    else:
+        tail = (
+            " None was an SSN or a card number."
+            if worst == 0
+            else f" {worst} involved an SSN or a card number."
+        )
+        title = (
+            f'<span class="bad">{n}</span> of {a["messages"]} test messages let a sensitive '
+            f"value through.{tail}"
+        )
+    what = ""
+    if types:
+        joined = ", ".join(types[:-1]) + (" and " if len(types) > 1 else "") + types[-1]
+        what = f" What got out: {joined} values."
+    lede = (
+        "PII Airlock is a gateway that runs on your own machine, between staff and a cloud "
+        "LLM. It finds sensitive values in each message, swaps them for tokens before the "
+        "message leaves, or keeps the whole request on the machine when it is too sensitive "
+        f"to send, and puts the real values back into the reply.{what}"
+    )
+    return title, lede
+
+
+def build(results: dict[str, Any], misses_text: str = "") -> str:
     arms = results["arms"]
-    main = arms.get(MAIN_ARM) or next(iter(arms.values()))
     main_name = MAIN_ARM if MAIN_ARM in arms else next(iter(arms))
+    main = arms[main_name]
+    main_label = ARM_LABELS.get(main_name, main_name)
     data = results["dataset"]
-    settings = main["settings"]
+    a = main["test_all"]
+    title, lede = _opening(main)
     partial = (
-        '<div class="banner"><b>Partial run.</b> These numbers come from a limited run and '
-        "are not the project's results.</div>"
+        '<p class="caveat"><b>Partial run.</b> These numbers come from a limited run and are '
+        "not the project's results.</p>"
         if results.get("partial_run")
         else ""
     )
     dirty = " (with uncommitted changes)" if results.get("git_dirty") else ""
+    settings = ", ".join(f"{k}={v}" for k, v in main["settings"].items())
     provenance = [
         ("Generated", results["generated_at"]),
         ("Seed", results["seed"]),
         ("Local model", results["model_tag"]),
-        ("Detector settings", ", ".join(f"{k}={v}" for k, v in settings.items())),
+        ("Detector settings", settings),
         ("Git commit", f"{results['git_commit']}{dirty}"),
         ("Code and policy hash", results["source_sha256"]),
         ("Test split hash", data["test_sha256"]),
@@ -312,69 +621,118 @@ def build(results: dict[str, Any]) -> str:
         ("Dates policy", results["policy"]["dates"]),
         ("Kept local", ", ".join(results["policy"]["local_only"])),
     ]
-    dl = "".join(f"<dt>{esc(k)}</dt><dd><code>{esc(v)}</code></dd>" for k, v in provenance)
+    dl = "".join(f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in provenance)
     notes = "".join(f"<li>{esc(n)}</li>" for n in results["notes"])
+    misses = _misses(misses_text) if main_name == MAIN_ARM else ""
+    misses_section = (
+        f"""<h2 id="misses">What got through, and why</h2>
+<p>Every miss of the real gateway on the test split, one mark per message, grouped by the
+most likely cause. Red is a leak. Hatched is a request that was kept local although masking
+would have been enough: nothing leaked, but the cloud model was not used.</p>
+{misses}
+<p class="cap">Causes are inferred from how each message was built, not read from the
+model. These are test messages: they explain the result and are not there to be fixed one
+by one.</p>"""
+        if misses
+        else ""
+    )
+    toc_items = [
+        ("how", "What it does"),
+        ("result", "The result"),
+        ("arms", "Against the alternatives"),
+        ("types", "By type of value"),
+        *([("misses", "What got through")] if misses else []),
+        ("holdout", "Format holdout"),
+        ("method", "How to read this"),
+        ("provenance", "Provenance"),
+    ]
+    toc = "".join(f'<li><a href="#{i}">{esc(t)}</a></li>' for i, t in toc_items)
+    date = str(results["generated_at"])[:10]
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PII Airlock scoreboard</title>
-<style>{CSS}</style>
+<title>PII Airlock: evaluation report</title>
+<meta name="description" content="Measured results for PII Airlock, an on-prem
+gateway that masks sensitive values before a message reaches a cloud LLM.">
+<style>{_font_faces()}{CSS}</style>
 </head>
 <body>
-<main>
-<h1>PII Airlock scoreboard</h1>
-<p class="lede">An on-prem gateway that sits between staff and a cloud LLM. It detects
-sensitive values, masks them or keeps the request on the machine, and restores the values in
-the reply. These are its measured results.</p>
-<div class="banner"><b>Demo on synthetic data.</b> {data["test_messages"]} generated
+<a class="skip" href="#main">Skip to the report</a>
+<header class="mast">
+<a class="brand" href="#main"><i aria-hidden="true"></i>PII Airlock</a>
+<span class="mast-meta">Evaluation report · run of {esc(date)} · synthetic data</span>
+</header>
+<div class="page">
+<nav class="toc" aria-label="Contents"><ol>{toc}</ol></nav>
+<main id="main">
+<h1>{title}</h1>
+<p class="lede">{esc(lede)}</p>
+<p class="caveat"><b>A demo on synthetic data.</b> {data["test_messages"]} generated
 insurance-claims messages, held out from tuning. This is not a certified compliance product,
-and these numbers say nothing certain about real data.</div>
+and these numbers say nothing certain about real data.</p>
 {partial}
-<h2>Headline: {esc(ARM_LABELS.get(main_name, main_name))}, held-out test split</h2>
-<p class="note">Large figure: all {data["test_messages"]} test messages. Below it: the
-{data["test_unseen_template_messages"]} test messages built only from templates the tuning
-split never uses.</p>
-{_headline(main)}
 
-<h2>Ablations</h2>
-<p class="note">Each arm runs the same gateway with different detectors. "Leak with guard
-off" repeats the run without the egress guard, to show what the detectors alone let through.
-"Values masked" is the share of true values fully covered by a mask, whatever type they were
-given. Latency is everything except the cloud call. A request the guard blocks leaks
-nothing but is also not answered, so read "Leak" together with "Blocked by guard".</p>
+<h2 id="how">Three things can happen to a message</h2>
+<p>The gateway reads each message with two detectors: rules for values with a shape, such
+as card numbers, and a small local model for values that need reading, such as names. What
+they find decides the route.</p>
+{_exhibit(a["route"]["share"])}
+<p class="cap">Illustration. The three messages and their outcomes are from the project's
+live demo; token IDs are random. A last check, the egress guard, re-runs the rules on the
+exact bytes about to be sent and blocks the call if anything is left. Every decision goes to
+a tamper-evident log.</p>
+
+<h2 id="result">The result on {data["test_messages"]} messages it had never seen</h2>
+<p>The second column is the harder test: messages built only from templates the tuning
+split never used.</p>
+<div class="findings">{_findings(main, data)}</div>
+
+<h2 id="arms">Against the alternatives</h2>
+<p>The same gateway with different detectors. Each bar is a set of test messages. Rules
+alone cannot see names, so they leak in most messages. Microsoft Presidio, an outside
+baseline run with its defaults, is saved from many leaks only because the guard blocks the
+request.</p>
+{_chart(arms, data)}
 {_ablation(arms)}
+<p class="cap">Guard off repeats the run without the egress guard, to show what the detectors
+alone let through; the guard is never off in the real gateway. Values masked is the share of
+true values fully covered by a mask, whatever type they were given. Latency is everything
+except the cloud call. The model-only arm reuses the model answers of the {esc(main_label.lower())}
+run, so its latency is not measured.</p>
 
-<h2>By entity type: {esc(ARM_LABELS.get(main_name, main_name))}</h2>
-<p class="note">Leak rate is per message that contains the type. F1 is strict: start, end
-and type must all match.</p>
+<h2 id="types">By type of value</h2>
+<p>Leaks are counted per message containing the type. Strict F1 needs the start, the end and
+the type to match exactly; masked says whether the value was covered at all.</p>
 {_by_type(main)}
 
-<h2>Where traffic went: {esc(ARM_LABELS.get(main_name, main_name))}</h2>
-{_routes(main)}
+{misses_section}
 
-<h2>Format holdout: miss rate</h2>
-<p class="note">A separate file of {main["format_holdout"]["cases"]} format variants, written
-by a reviewer who had not seen the rules. Nobody tunes against it. A case is missed unless
-the whole value is covered by a mask. The test split shares its value formats with the
-generator the rules were written beside; this file does not. The rules-only arm masks every
-date (what the gateway does with no model), while the rules + model arm uses the date
-heuristic and leaves other dates to the model, so the two are not like for like on dates of
-birth.</p>
+<h2 id="holdout">A harder test of the rules: the format holdout</h2>
+<p>The test split uses the value formats of the generator the rules were written beside, so
+it flatters them. This is a separate file of {main["format_holdout"]["cases"]} format
+variants, written by a reviewer who had not seen the rules. Nobody tunes against it. A case
+is missed unless the whole value is masked. Deeper red means more misses.</p>
 {_holdout(arms)}
+<p class="cap">The rules-only arm masks every date, which is what the gateway does with no
+model. The {esc(main_label.lower())} arm uses the date heuristic and leaves other dates to
+the model, so the two are not like for like on dates of birth.</p>
 
-<h2>Tuning split (not a result)</h2>
+<h2 id="method">How to read this</h2>
+<ul class="plain">{notes}</ul>
 <p class="note">The {data["dev_messages"]} dev messages were used to tune the prompt and the
-policy, so these numbers are optimistic. They are here for comparison only.</p>
+policy, so the numbers below are optimistic. They are here for comparison only.</p>
 {_dev(arms)}
 
-<h2>How to read this</h2>
-<ul>{notes}</ul>
-
-<h2>Provenance</h2>
+<h2 id="provenance">Provenance</h2>
+<p class="note">Every number on this page is read from one results file produced by a real
+run. Nothing is typed in by hand.</p>
 <dl>{dl}</dl>
+<footer>PII Airlock. A demo on synthetic data, not a certified compliance product. Set in
+Newsreader and IBM Plex, both under the SIL Open Font License.</footer>
 </main>
+</div>
 </body>
 </html>
 """
@@ -531,7 +889,13 @@ def readme_blocks(
         [
             type_label(c),
             str(main["format_holdout"]["by_category"][c]["cases"]),
-            *[pct(arms[n]["format_holdout"]["by_category"][c]["miss_rate"]) for n in names],
+            *[
+                pct_of(
+                    arms[n]["format_holdout"]["by_category"][c]["missed"],
+                    arms[n]["format_holdout"]["by_category"][c]["cases"],
+                )
+                for n in names
+            ],
         ]
         for c in cats
     ]
@@ -539,7 +903,12 @@ def readme_blocks(
         [
             "**All**",
             f"**{main['format_holdout']['cases']}**",
-            *[f"**{pct(arms[n]['format_holdout']['miss_rate'])}**" for n in names],
+            *[
+                "**"
+                + pct_of(arms[n]["format_holdout"]["missed"], arms[n]["format_holdout"]["cases"])
+                + "**"
+                for n in names
+            ],
         ]
     )
     holdout = _md_table(["Category", "Cases", *[ARM_LABELS.get(n, n) for n in names]], hold_rows)
@@ -640,7 +1009,10 @@ def main() -> None:
     args = parser.parse_args()
     results = json.loads(args.results.read_text(encoding="utf-8"))
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(build(results), encoding="utf-8", newline="\n")
+    misses = MISSES_PATH.read_text(encoding="utf-8") if MISSES_PATH.exists() else ""
+    if args.results != RESULTS_PATH:
+        misses = ""  # the misses file belongs to the committed results only
+    args.out.write_text(build(results, misses), encoding="utf-8", newline="\n")
     print(f"wrote {args.out.as_posix()} from {args.results.as_posix()}")
     if README_PATH.exists() and args.results == RESULTS_PATH:
         readme = README_PATH.read_text(encoding="utf-8")

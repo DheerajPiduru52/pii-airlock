@@ -198,13 +198,13 @@ aggregate. The table shows the miss rate: a case is missed unless the whole valu
 | Category | Cases | Rules only | Model only | Rules + model | Presidio baseline |
 |---|---|---|---|---|---|
 | Account number | 17 | 5.9% | 11.8% | 0.0% | 29.4% |
-| Claim ID | 17 | 17.7% | 5.9% | 5.9% | 76.5% |
-| Credit card | 17 | 5.9% | 17.7% | 5.9% | 29.4% |
+| Claim ID | 17 | 17.6% | 5.9% | 5.9% | 76.5% |
+| Credit card | 17 | 5.9% | 17.6% | 5.9% | 29.4% |
 | Date of birth | 17 | 5.9% | 0.0% | 0.0% | 11.8% |
-| Email | 17 | 23.5% | 17.7% | 17.7% | 23.5% |
+| Email | 17 | 23.5% | 17.6% | 17.6% | 23.5% |
 | Phone | 17 | 5.9% | 11.8% | 5.9% | 11.8% |
 | Policy ID | 17 | 29.4% | 11.8% | 5.9% | 88.2% |
-| Routing number | 17 | 5.9% | 17.7% | 5.9% | 11.8% |
+| Routing number | 17 | 5.9% | 17.6% | 5.9% | 11.8% |
 | SSN | 17 | 5.9% | 23.5% | 5.9% | 23.5% |
 | **All** | **153** | **11.8%** | **13.1%** | **5.9%** | **34.0%** |
 <!-- END:holdout -->
