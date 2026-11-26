@@ -210,6 +210,13 @@ class ContextualDetector:
         self._cache: OrderedDict[str, list[Span]] = OrderedDict()
         self._cache_size = cache_size
 
+    @staticmethod
+    def _key(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+    def is_cached(self, text: str) -> bool:
+        return self._key(text) in self._cache
+
     def describe(self) -> dict[str, Any]:
         return {
             "model": self.local.model,
@@ -236,7 +243,7 @@ class ContextualDetector:
         """Spans found by the local model. Raises ContextualError on any failure."""
         if not text.strip():
             return ContextualResult(spans=[], hallucinated=0, latency_ms=0.0)
-        key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+        key = self._key(text)
         if key in self._cache:
             self._cache.move_to_end(key)
             return ContextualResult(list(self._cache[key]), 0, 0.0, cached=True)

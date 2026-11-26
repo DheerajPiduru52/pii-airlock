@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PII Airlock scoreboard</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--muted:#5f6368;--line:#dfe1e5;--card:#ffffff;--accent:#0b5cad;
+--warn:#8a4b00;--warnbg:#fff4e0}
+@media (prefers-color-scheme:dark){:root{--bg:#131416;--fg:#e8e9eb;--muted:#a0a4ab;
+--line:#2c2f34;--card:#1b1d20;--accent:#7db7f5;--warn:#f2c078;--warnbg:#2b2416}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:40px 20px 72px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:1.2rem;margin:44px 0 6px}
+p{margin:8px 0}
+.lede{font-size:1.08rem;color:var(--muted);max-width:68ch}
+.note{color:var(--muted);font-size:.92rem;max-width:80ch}
+.banner{background:var(--warnbg);color:var(--warn);border:1px solid var(--line);
+border-radius:8px;padding:10px 14px;margin:20px 0;font-size:.95rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;
+margin:18px 0 6px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.tile-label{font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tile-value{font-size:2rem;font-weight:650;line-height:1.2;margin-top:2px;
+font-variant-numeric:tabular-nums}
+.tile-sub{font-size:.92rem;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile-hint{font-size:.8rem;color:var(--muted);margin-top:6px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);
+margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:8px 12px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted);font-size:.82rem}
+tbody tr:last-child td{border-bottom:0}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+code{font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+background:var(--card);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+ul{padding-left:20px;margin:8px 0}
+li{margin:4px 0;max-width:86ch}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;font-size:.92rem;margin:10px 0}
+dt{color:var(--muted)}
+dd{margin:0;overflow-wrap:anywhere}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>PII Airlock scoreboard</h1>
+<p class="lede">An on-prem gateway that sits between staff and a cloud LLM. It detects
+sensitive values, masks them or keeps the request on the machine, and restores the values in
+the reply. These are its measured results.</p>
+<div class="banner"><b>Demo on synthetic data.</b> 400 generated
+insurance-claims messages, held out from tuning. This is not a certified compliance product,
+and these numbers say nothing certain about real data.</div>
+
+<h2>Headline: Rules + model, held-out test split</h2>
+<p class="note">Large figure: all 400 test messages. Below it: the
+200 test messages built only from templates the tuning
+split never uses.</p>
+<div class="tiles"><div class="tile"><div class="tile-label">Leak rate</div><div class="tile-value">2.3%</div><div class="tile-sub">unseen templates: <b>3.5%</b></div><div class="tile-hint">messages where a whole true value reached the cloud</div></div><div class="tile"><div class="tile-label">Leak rate incl. partial</div><div class="tile-value">2.3%</div><div class="tile-sub">unseen templates: <b>3.5%</b></div><div class="tile-hint">also counts values that were only partly masked</div></div><div class="tile"><div class="tile-label">Route accuracy</div><div class="tile-value">99.3%</div><div class="tile-sub">unseen templates: <b>99.0%</b></div><div class="tile-hint">SAFE, MASK or LOCAL_ONLY as expected</div></div><div class="tile"><div class="tile-label">Round-trip fidelity</div><div class="tile-value">100.0%</div><div class="tile-sub">unseen templates: <b>100.0%</b></div><div class="tile-hint">masked replies restored exactly (mock cloud)</div></div><div class="tile"><div class="tile-label">Local latency, median</div><div class="tile-value">1.96 s</div><div class="tile-sub">unseen templates: <b>1.94 s</b></div><div class="tile-hint">everything except the cloud call</div></div><div class="tile"><div class="tile-label">Local latency, p95</div><div class="tile-value">4.27 s</div><div class="tile-sub">unseen templates: <b>4.61 s</b></div><div class="tile-hint">everything except the cloud call</div></div></div>
+
+<h2>Ablations</h2>
+<p class="note">Each arm runs the same gateway with different detectors. "Leak with guard
+off" repeats the run without the egress guard, to show what the detectors alone let through.
+"Values masked" is the share of true values fully covered by a mask, whatever type they were
+given. Latency is everything except the cloud call. A request the guard blocks leaks
+nothing but is also not answered, so read "Leak" together with "Blocked by guard".</p>
+<div class="scroll"><table><thead><tr><th>Arm</th><th>Set</th><th class="n">Leak</th><th class="n">Leak incl. partial</th><th class="n">Leak with guard off</th><th class="n">Span F1</th><th class="n">Values masked</th><th class="n">Route accuracy</th><th class="n">Fidelity</th><th class="n">Blocked by guard</th><th class="n">Median</th><th class="n">p95</th></tr></thead><tbody><tr><td>Rules only</td><td>All test</td><td class="n">69.5%</td><td class="n">69.5%</td><td class="n">69.5%</td><td class="n">0.717</td><td class="n">56.5%</td><td class="n">77.8%</td><td class="n">100.0%</td><td class="n">0</td><td class="n">0.6 ms</td><td class="n">1.9 ms</td></tr><tr><td>Rules only</td><td>Unseen templates</td><td class="n">70.0%</td><td class="n">70.0%</td><td class="n">70.0%</td><td class="n">0.706</td><td class="n">54.5%</td><td class="n">76.5%</td><td class="n">100.0%</td><td class="n">0</td><td class="n">0.5 ms</td><td class="n">2.0 ms</td></tr><tr><td>Model only</td><td>All test</td><td class="n">2.5%</td><td class="n">2.5%</td><td class="n">4.3%</td><td class="n">0.980</td><td class="n">98.7%</td><td class="n">100.0%</td><td class="n">100.0%</td><td class="n">7</td><td class="n">n/a</td><td class="n">n/a</td></tr><tr><td>Model only</td><td>Unseen templates</td><td class="n">4.0%</td><td class="n">4.0%</td><td class="n">7.5%</td><td class="n">0.962</td><td class="n">97.7%</td><td class="n">100.0%</td><td class="n">100.0%</td><td class="n">7</td><td class="n">n/a</td><td class="n">n/a</td></tr><tr><td><b>Rules + model</b></td><td>All test</td><td class="n">2.3%</td><td class="n">2.3%</td><td class="n">2.5%</td><td class="n">0.991</td><td class="n">99.2%</td><td class="n">99.3%</td><td class="n">100.0%</td><td class="n">0</td><td class="n">1.96 s</td><td class="n">4.27 s</td></tr><tr><td><b>Rules + model</b></td><td>Unseen templates</td><td class="n">3.5%</td><td class="n">3.5%</td><td class="n">4.0%</td><td class="n">0.985</td><td class="n">98.8%</td><td class="n">99.0%</td><td class="n">100.0%</td><td class="n">0</td><td class="n">1.94 s</td><td class="n">4.61 s</td></tr><tr><td>Presidio baseline</td><td>All test</td><td class="n">11.0%</td><td class="n">22.0%</td><td class="n">36.3%</td><td class="n">0.563</td><td class="n">72.4%</td><td class="n">78.0%</td><td class="n">100.0%</td><td class="n">125</td><td class="n">5.2 ms</td><td class="n">18.9 ms</td></tr><tr><td>Presidio baseline</td><td>Unseen templates</td><td class="n">12.0%</td><td class="n">22.0%</td><td class="n">32.5%</td><td class="n">0.590</td><td class="n">73.7%</td><td class="n">80.5%</td><td class="n">100.0%</td><td class="n">52</td><td class="n">5.0 ms</td><td class="n">18.9 ms</td></tr></tbody></table></div>
+
+<h2>By entity type: Rules + model</h2>
+<p class="note">Leak rate is per message that contains the type. F1 is strict: start, end
+and type must all match.</p>
+<div class="scroll"><table><thead><tr><th>Entity type</th><th class="n">Messages (all / unseen)</th><th class="n">Leak, all</th><th class="n">Leak, unseen</th><th class="n">Incl. partial, all</th><th class="n">Incl. partial, unseen</th><th class="n">F1, all</th><th class="n">F1, unseen</th><th class="n">Masked, all</th><th class="n">Masked, unseen</th></tr></thead><tbody><tr><td>Account number</td><td class="n">36 / 16</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">1.000</td><td class="n">1.000</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Address</td><td class="n">61 / 30</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">1.000</td><td class="n">1.000</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Claim ID</td><td class="n">106 / 57</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">1.000</td><td class="n">1.000</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Credit card</td><td class="n">51 / 30</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">1.000</td><td class="n">1.000</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Date of birth</td><td class="n">107 / 59</td><td class="n">5.6%</td><td class="n">8.5%</td><td class="n">5.6%</td><td class="n">8.5%</td><td class="n">0.974</td><td class="n">0.959</td><td class="n">94.8%</td><td class="n">92.2%</td></tr><tr><td>Email</td><td class="n">75 / 42</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.953</td><td class="n">0.936</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Employer</td><td class="n">50 / 25</td><td class="n">4.0%</td><td class="n">8.0%</td><td class="n">4.0%</td><td class="n">8.0%</td><td class="n">0.970</td><td class="n">0.939</td><td class="n">94.1%</td><td class="n">88.5%</td></tr><tr><td>Medical condition</td><td class="n">62 / 34</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.973</td><td class="n">0.949</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Person</td><td class="n">260 / 133</td><td class="n">0.4%</td><td class="n">0.0%</td><td class="n">0.4%</td><td class="n">0.0%</td><td class="n">0.999</td><td class="n">1.000</td><td class="n">99.7%</td><td class="n">100.0%</td></tr><tr><td>Phone</td><td class="n">84 / 29</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">1.000</td><td class="n">1.000</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Policy ID</td><td class="n">95 / 34</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">1.000</td><td class="n">1.000</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>Routing number</td><td class="n">36 / 16</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.973</td><td class="n">0.941</td><td class="n">100.0%</td><td class="n">100.0%</td></tr><tr><td>SSN</td><td class="n">67 / 29</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">1.000</td><td class="n">1.000</td><td class="n">100.0%</td><td class="n">100.0%</td></tr></tbody></table></div>
+
+<h2>Where traffic went: Rules + model</h2>
+<div class="scroll"><table><thead><tr><th>Set</th><th class="n">SAFE</th><th class="n">MASK</th><th class="n">LOCAL_ONLY</th><th class="n">Outcomes</th></tr></thead><tbody><tr><td>All test</td><td class="n">20.0%</td><td class="n">63.7%</td><td class="n">16.3%</td><td class="n">ok 400</td></tr><tr><td>Unseen templates</td><td class="n">20.0%</td><td class="n">62.0%</td><td class="n">18.0%</td><td class="n">ok 200</td></tr></tbody></table></div>
+
+<h2>Format holdout: miss rate</h2>
+<p class="note">A separate file of 153 format variants, written
+by a reviewer who had not seen the rules. Nobody tunes against it. A case is missed unless
+the whole value is covered by a mask. The test split shares its value formats with the
+generator the rules were written beside; this file does not. The rules-only arm masks every
+date (what the gateway does with no model), while the rules + model arm uses the date
+heuristic and leaves other dates to the model, so the two are not like for like on dates of
+birth.</p>
+<div class="scroll"><table><thead><tr><th>Category</th><th class="n">Cases</th><th class="n">Rules only</th><th class="n">Model only</th><th class="n">Rules + model</th><th class="n">Presidio baseline</th></tr></thead><tbody><tr><td>Account number</td><td class="n">17</td><td class="n">5.9%</td><td class="n">11.8%</td><td class="n">0.0%</td><td class="n">29.4%</td></tr><tr><td>Claim ID</td><td class="n">17</td><td class="n">17.7%</td><td class="n">5.9%</td><td class="n">5.9%</td><td class="n">76.5%</td></tr><tr><td>Credit card</td><td class="n">17</td><td class="n">5.9%</td><td class="n">17.7%</td><td class="n">5.9%</td><td class="n">29.4%</td></tr><tr><td>Date of birth</td><td class="n">17</td><td class="n">5.9%</td><td class="n">0.0%</td><td class="n">0.0%</td><td class="n">11.8%</td></tr><tr><td>Email</td><td class="n">17</td><td class="n">23.5%</td><td class="n">17.7%</td><td class="n">17.7%</td><td class="n">23.5%</td></tr><tr><td>Phone</td><td class="n">17</td><td class="n">5.9%</td><td class="n">11.8%</td><td class="n">5.9%</td><td class="n">11.8%</td></tr><tr><td>Policy ID</td><td class="n">17</td><td class="n">29.4%</td><td class="n">11.8%</td><td class="n">5.9%</td><td class="n">88.2%</td></tr><tr><td>Routing number</td><td class="n">17</td><td class="n">5.9%</td><td class="n">17.7%</td><td class="n">5.9%</td><td class="n">11.8%</td></tr><tr><td>SSN</td><td class="n">17</td><td class="n">5.9%</td><td class="n">23.5%</td><td class="n">5.9%</td><td class="n">23.5%</td></tr><tr><td><b>All</b></td><td class="n"><b>153</b></td><td class="n"><b>11.8%</b></td><td class="n"><b>13.1%</b></td><td class="n"><b>5.9%</b></td><td class="n"><b>34.0%</b></td></tr></tbody></table></div>
+
+<h2>Tuning split (not a result)</h2>
+<p class="note">The 100 dev messages were used to tune the prompt and the
+policy, so these numbers are optimistic. They are here for comparison only.</p>
+<div class="scroll"><table><thead><tr><th>Arm</th><th class="n">Leak</th><th class="n">Leak incl. partial</th><th class="n">Span F1</th><th class="n">Values masked</th><th class="n">Route accuracy</th></tr></thead><tbody><tr><td>Rules only</td><td class="n">71.0%</td><td class="n">71.0%</td><td class="n">0.737</td><td class="n">59.1%</td><td class="n">84.0%</td></tr><tr><td>Model only</td><td class="n">1.0%</td><td class="n">1.0%</td><td class="n">0.992</td><td class="n">99.7%</td><td class="n">100.0%</td></tr><tr><td>Rules + model</td><td class="n">1.0%</td><td class="n">1.0%</td><td class="n">0.992</td><td class="n">99.7%</td><td class="n">99.0%</td></tr><tr><td>Presidio baseline</td><td class="n">6.0%</td><td class="n">18.0%</td><td class="n">0.509</td><td class="n">69.7%</td><td class="n">82.0%</td></tr></tbody></table></div>
+
+<h2>How to read this</h2>
+<ul><li>Synthetic data only. Not a certified compliance product.</li><li>Every metric is given for all test messages and for the unseen-template subset (test messages built only from templates the dev split never uses).</li><li>Dev numbers are the tuning split and are not headline numbers.</li><li>The format holdout was written by a separate reviewer and is never tuned against.</li><li>Leak: none of a true value&#x27;s letters or digits was masked and the request was forwarded. Partial leak: some were masked and some were not. Measured from the positions the gateway masked; leak_cross_check_text_search_values counts true values found by plain text search in what the mock cloud received.</li><li>A request that was kept local, blocked by the egress guard or refused leaks nothing. Such requests cost usefulness instead: see outcomes and egress_blocked.</li><li>leak_without_egress_guard repeats the run with the guard off, to show what the detectors alone let through. The guard is never off in the real gateway.</li><li>Span precision, recall and F1 are strict: start, end and type must all match. They are scored on what the gateway masks, after overlapping detections are fused into one span (which takes the longer span&#x27;s type). A value masked under the wrong type or with wider boundaries counts as a miss here; `coverage` says whether it was masked at all.</li><li>The rules arm masks every date, because that is what the gateway does when no model is present. The rules+model arm uses the dates setting in the policy.</li><li>The model and presidio arms run with the rules off but with the egress guard (which uses the rules) on. Presidio runs with default recognizers; DATE_TIME is mapped to DOB, LOCATION to ADDRESS and ORGANIZATION to EMPLOYER, which is generous to it on coverage and harsh on strict span scores.</li><li>Round-trip fidelity uses a mock cloud that sends the masked message straight back, and counts only MASK requests that were forwarded. A real model may drop or alter tokens.</li><li>A request blocked by the egress guard still counts as correctly routed if its route was right.</li><li>Local-stage latency is detection, masking, guard and unmasking: everything except the cloud call. The model arm reuses the model answers of the rules+model arm, so its latency is not measured separately. LOCAL_ONLY answers are stubbed; detection is real.</li></ul>
+
+<h2>Provenance</h2>
+<dl><dt>Generated</dt><dd><code>2026-11-26T15:47:35Z</code></dd><dt>Seed</dt><dd><code>20260101</code></dd><dt>Local model</dt><dd><code>gemma4:e4b</code></dd><dt>Detector settings</dt><dd><code>detectors=rules+model, dates_mode=policy, model=gemma4:e4b, thinking=True, temperature=0.0, examples=inline</code></dd><dt>Git commit</dt><dd><code>d3f60b049d29af6911a7603ad6e254f508778196 (with uncommitted changes)</code></dd><dt>Code and policy hash</dt><dd><code>816cb766f04d18c7601e048acef76e8db9cc72e7293018faa290dad7f632e060</code></dd><dt>Test split hash</dt><dd><code>d0ab666c42e3630c9932ce4808d2a0b645c922af2f18f3ae7d9e8892aa30c289</code></dd><dt>Format holdout hash</dt><dd><code>73218983968fa5fadeb56ae9e30557f6418c652cba07c64a997fc88ee6877955</code></dd><dt>Dates policy</dt><dd><code>dob_heuristic</code></dd><dt>Kept local</dt><dd><code>MEDICAL_CONDITION</code></dd></dl>
+</main>
+</body>
+</html>

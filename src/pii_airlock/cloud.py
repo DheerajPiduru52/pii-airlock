@@ -58,11 +58,13 @@ class MockCloud:
       echo    repeats every token exactly (default)
       drop    leaves the tokens out of its reply
       mangle  lower-cases the tokens
+      mirror  sends the last user message straight back, tokens and all (used to check
+              that a masked message is restored exactly)
     """
 
     name = "mock"
 
-    def __init__(self, behaviour: Literal["echo", "drop", "mangle"] = "echo") -> None:
+    def __init__(self, behaviour: Literal["echo", "drop", "mangle", "mirror"] = "echo") -> None:
         self.behaviour = behaviour
         self.received: list[bytes] = []
 
@@ -76,7 +78,10 @@ class MockCloud:
             for match in TOKEN_RE.finditer(str(message.get("content", ""))):
                 if match.group(0) not in tokens:
                     tokens.append(match.group(0))
-        if self.behaviour == "drop" or not tokens:
+        if self.behaviour == "mirror":
+            users = [m for m in payload.get("messages", []) if m.get("role") == "user"]
+            content = str(users[-1].get("content", "")) if users else ""
+        elif self.behaviour == "drop" or not tokens:
             content = "Mock cloud reply. No placeholders to repeat."
         else:
             shown = [t.lower() for t in tokens] if self.behaviour == "mangle" else tokens

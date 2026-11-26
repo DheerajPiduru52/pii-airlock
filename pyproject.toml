@@ -23,9 +23,17 @@ dev = [
 airlock-audit = "pii_airlock.audit:cli"
 airlock-data = "pii_airlock.dataset:main"
 airlock-demo = "pii_airlock.demo:main"
+airlock-eval = "pii_airlock.evaluate:main"
 airlock-holdout = "pii_airlock.format_holdout:main"
+airlock-scoreboard = "pii_airlock.scoreboard:main"
 airlock-serve = "pii_airlock.app:serve"
 airlock-tune = "pii_airlock.tune:main"
+
+[project.optional-dependencies]
+baseline = [
+    "en-core-web-lg",
+    "presidio-analyzer>=2.2",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -37,6 +45,9 @@ packages = ["src/pii_airlock"]
 [tool.uv]
 # Keep the uv cache inside the project (G: drive), not in a global location.
 cache-dir = ".uv-cache"
+
+[tool.uv.sources]
+en-core-web-lg = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

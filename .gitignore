@@ -45,3 +45,6 @@ data/claims_seed.csv
 .claude/
 PROMPT.MD
 PROMPT.md
+
+# Output of a partial evaluation run (airlock-eval --limit N); never a real result
+results/partial.json

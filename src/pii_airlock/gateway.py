@@ -176,6 +176,9 @@ class GatewayResult:
     body: dict[str, Any]
     route: Route
     request_id: str
+    # For a forwarded request: the (start, end) of everything that was masked, per message.
+    # Positions only, no text. None when nothing left the machine (LOCAL_ONLY).
+    masked_spans: list[list[tuple[int, int]]] | None = None
 
 
 class Gateway:
@@ -190,6 +193,7 @@ class Gateway:
         local: LocalModel | None = None,
         contextual: ContextualDetector | None = None,
         use_rules: bool = True,
+        guard_enabled: bool = True,
     ) -> None:
         """`contextual` is the local-model detector. With it, the gateway runs rules plus
         model (the normal mode). Without it, rules only: used by CI and the rules-only
@@ -206,6 +210,9 @@ class Gateway:
         self.local = local
         self.contextual = contextual
         self.use_rules = use_rules
+        # Only the evaluation harness turns the guard off, to measure what the detectors
+        # alone would have let through. No setting or environment variable does.
+        self.guard_enabled = guard_enabled
         self.stats = Stats()
 
     @property
@@ -355,7 +362,10 @@ class Gateway:
             "tokens_dropped": record.get("unmask", {}).get("dropped", 0),
             "tokens_repaired": record.get("unmask", {}).get("repaired", 0),
         }
-        return GatewayResult(body=body, route=route, request_id=request_id)
+        masked = None
+        if route is not Route.LOCAL_ONLY:
+            masked = [[(s.start, s.end) for s in spans] for spans in spans_per_message]
+        return GatewayResult(body=body, route=route, request_id=request_id, masked_spans=masked)
 
     # -- steps -----------------------------------------------------------------------------
 
@@ -450,7 +460,7 @@ class Gateway:
             "findings": verdict.findings,
             "known_values_found": verdict.known_values_found,
         }
-        if not verdict.allowed:
+        if not verdict.allowed and self.guard_enabled:
             raise GatewayError(
                 403, "egress_blocked", "blocked by the egress guard: the outgoing request still "
                 "contained sensitive data, so nothing was sent",
