@@ -345,6 +345,10 @@ Seed `20260101`. Templates held out for test only: 16 of 48 with sensitive value
 - **One model, one machine.** Results are for `gemma4:e4b` as served by Ollama on a single
   workstation. Each tuning setting was run once.
 - **English, US formats only.**
+- **One email domain in the synthetic data is not a reserved test domain.** The generator uses
+  `claims-demo.org` beside reserved ones such as `example.com`, and the format holdout has a
+  few addresses on other domains. The addresses are invented, but such a domain could belong
+  to someone.
 
 ## Project layout
 
@@ -359,3 +363,5 @@ scripts/check.ps1  the local gate
 ```
 
 Built with Python, uv, FastAPI, httpx and Pydantic. No LangChain.
+
+Released under the [MIT License](LICENSE).
